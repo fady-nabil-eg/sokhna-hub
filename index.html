@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>سوخنة هَب · حجز شاليهات العين السخنة</title>
 <meta name="theme-color" content="#0B2239">
-<meta name="description" content="شاليهات مختارة في العين السخنة. شوف المتاح، احسب السعر، واحجز بعربون 40% عبر واتساب.">
+<meta name="description" content="شاليهات مختارة في العين السخنة. شوف المتاح، احسب السعر، واحجز بعربون 30% عبر واتساب.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230B2239'/%3E%3Cpath d='M8 40h48v10a4 4 0 0 1-4 4H12a4 4 0 0 1-4-4z' fill='%231E7A8C'/%3E%3Ccircle cx='44' cy='22' r='7' fill='%23F2B95C'/%3E%3Cpath d='M10 40l14-14 12 12 8-8 10 10z' fill='%23F7F3EC'/%3E%3C/svg%3E">
 <style>
@@ -229,8 +229,8 @@ function sampleBookings(offsetFrom,offsetTo){
 }
 function seedDB(){
   return {
-    v:1,
-    settings:{brand:'سوخنة هَب', whatsapp:'201273565770', deposit:40, pin:''},
+    v:2,
+    settings:{brand:'سوخنة هَب', whatsapp:'201273565770', deposit:30, pin:''},
     chalets:[
       { id:'c1', name:'شاليه بورتو السخنة', village:'بورتو السخنة', capacity:5, price:1800,
         desc:'شاليه غرفتين في قلب بورتو السخنة، على بعد دقيقتين من الشاطئ والمسبح. مناسب لعائلة أو مجموعة أصحاب.',
@@ -255,8 +255,10 @@ function load(){
     var d=JSON.parse(raw);
     if(!d||!Array.isArray(d.chalets)) return seedDB();
     d.settings=d.settings||{}; d.settings.whatsapp=d.settings.whatsapp||'201273565770';
-    d.settings.deposit=d.settings.deposit||40; d.settings.brand=d.settings.brand||'سوخنة هَب';
+    d.settings.deposit=d.settings.deposit||30; d.settings.brand=d.settings.brand||'سوخنة هَب';
     d.chalets.forEach(function(c){ c.bookings=c.bookings||[]; c.amenities=c.amenities||[]; c.photos=c.photos||[]; });
+    if(Number(d.v||1)<2 && Number(d.settings.deposit)===40){ d.settings.deposit=30; }
+    d.v=2;
     return d;
   }catch(e){ return seedDB(); }
 }
@@ -280,7 +282,7 @@ function nextFreeLabel(c){
   for(var i=0;i<400;i++){ if(!isBooked(c,d)) return 'متاح من '+fmtDay(d); d=addDays(d,1); }
   return 'كل التواريخ محجوزة';
 }
-function depositPct(){ var p=Number(DB.settings.deposit); return (isNaN(p)||p<=0||p>100)?40:p; }
+function depositPct(){ var p=Number(DB.settings.deposit); return (isNaN(p)||p<=0||p>100)?30:p; }
 function waNumber(){ return String(DB.settings.whatsapp||'').replace(/[^0-9]/g,''); }
 
 /* ============ view state ============ */
@@ -708,7 +710,7 @@ function doImport(file){
       d.chalets.forEach(function(c){ c.bookings=c.bookings||[]; c.amenities=c.amenities||[]; c.photos=c.photos||[]; });
       DB=d;
       if(!DB.settings.whatsapp) DB.settings.whatsapp='201273565770';
-      if(!DB.settings.deposit) DB.settings.deposit=40;
+      if(!DB.settings.deposit) DB.settings.deposit=30;
       save(); toast('تم الاستيراد'); ST.draft=null; rerender();
     }catch(e){ toast('الملف مش نسخة صحيحة من سوخنة هَب'); }
   };
