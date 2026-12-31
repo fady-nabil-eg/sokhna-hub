@@ -825,6 +825,10 @@ function viewProfile(id){
   Data.trustProfile(id).then(function(t){
     var el=document.getElementById('tp-body'); if(!el)return;
     t=t||{};
+    if(!t.name&&!t.member_since){
+      el.innerHTML='<div class="panel"><h2>الملف مش موجود</h2><p class="note">الرابط ده مش بيوصل لملف معروف. الملفات بتتفتح من صفحة الحجز بعد تأكيد الإقامة.</p><a class="btn sm ghost" href="#/">رجوع للرئيسية</a></div>';
+      return;
+    }
     var name=t.name||'مستخدم';
     var since=t.member_since?('عضو من '+fdate(String(t.member_since).slice(0,10))):'';
     var stays=(t.guest_stays||0)+(t.owner_stays||0);
