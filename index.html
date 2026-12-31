@@ -239,7 +239,7 @@ return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s);}
    كل قراءة وكتابة في التطبيق بتمر من Data.* هنا.
    التحويل على Postgres = املأ CFG.supabase وحوّل CFG.provider لـ 'supabase'.
    مفيش حاجة تانية في الملف بتتغير. */
-var CFG={provider:'local',supabase:{url:'',anonKey:''}};
+var CFG={provider:'supabase',supabase:{url:'https://blyaglhdijiqbjrnvrro.supabase.co',anonKey:'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJseWFnbGhkaWppcWJqcm52cnJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg3MTQyODEsImV4cCI6MjExNDI5MDI4MX0.ZLaq2hOFIn8kDjvG0dwt4T9ZRC0NBRgwXKJP9D6FcUA'}};
 
 var SEED={
   chalets:[
@@ -673,6 +673,34 @@ function viewRegister(){
   +'<button class="btn block" style="margin-top:12px" data-act="registerOwner">ابعت الطلب</button>'
   +'<p class="note">السعر لازم يكون داخل سقف القرية، وإلا الوحدة مش بتتنشر.</p></div></div>';
 }
+function analytics(){
+  var b=DB.bookings, live=['confirmed','checked_in','completed'];
+  var byStatus={};b.forEach(function(x){byStatus[x.status]=(byStatus[x.status]||0)+1;});
+  var nights=0,gross=0,dep=0;
+  b.forEach(function(x){if(live.indexOf(x.status)>=0){nights+=x.nights||0;gross+=x.total||0;dep+=x.deposit||0;}});
+  var pub=published(),ver=DB.chalets.filter(verified).length;
+  var overN=DB.chalets.filter(over).length;
+  var pendO=DB.owners.filter(function(o){return o.status==='pending';}).length;
+  var drafts=DB.chalets.filter(function(c){return c.status==='draft';}).length;
+  var revs=DB.reviews.filter(function(r){return r.about==='chalet';});
+  var avgRev=revs.length?revs.reduce(function(a,r){return a+r.rating;},0)/revs.length:0;
+  var h='<div class="panel" style="margin-top:16px"><h2>أرقام التشغيل</h2>'
+  +'<div class="kpis" style="grid-template-columns:repeat(2,1fr)">'
+  +'<div class="kpi"><b>'+nights+'</b><span>ليالي مؤكدة</span></div>'
+  +'<div class="kpi"><b>'+money(gross)+'</b><span>قيمة الحجوزات المؤكدة (جنيه)</span></div>'
+  +'<div class="kpi"><b>'+money(dep)+'</b><span>عربون محصّل (جنيه)</span></div>'
+  +'<div class="kpi"><b>'+pub.length+'</b><span>وحدات منشورة</span></div>'
+  +'</div>'
+  +'<div class="kv"><span>تغطية التحقق</span><b><span dir="ltr">'+(pub.length?Math.round(ver/DB.chalets.length*100):0)+'%</span> من الوحدات اتزارت</b></div>'
+  +'<div class="kv"><span>وحدات فوق السقف</span><b>'+overN+'</b></div>'
+  +'<div class="kv"><span>طلبات ملاك مستنية</span><b>'+pendO+'</b></div>'
+  +'<div class="kv"><span>وحدات مستنية النشر</span><b>'+drafts+'</b></div>'
+  +'<div class="kv"><span>متوسط التقييم</span><b>'+(revs.length?'<span dir="ltr">'+avgRev.toFixed(1)+'</span> من '+revs.length+' تقييم':'—')+'</b></div>'
+  +'<div class="kv"><span>حجوزات حسب الحالة</span><b style="font-size:12px">'+Object.keys(byStatus).map(function(k){return STATUS[k]+' <span dir="ltr">'+byStatus[k]+'</span>';}).join(' · ')+'</b></div>'
+  +'<p class="note">العربون اللي بيتحصل هو 30% من قيمة الحجز. العمولة بتتحدد لكل حجز، والباقي بيروح للمالك بعد تأكيد الوصول. الأرقام دي من الحجوزات المسجلة على الجهاز، وبتتحول لنفس الحساب على قاعدة البيانات بعد التحويل.</p>'
+  +'</div>';
+  return h;
+}
 function viewAdmin(){
   if(!isAdmin()) return '<div class="wrap"><div class="empty" style="margin-top:24px">اللوحة دي للإدارة. <a href="#/account">بدّل الدور</a> للتجربة.</div></div>';
   var all=DB.chalets,pub=published(),draft=all.filter(over),pend=DB.bookings.filter(function(b){return b.status==='request';}).length;
@@ -691,6 +719,7 @@ function viewAdmin(){
     +(x.status==='request'?'<button class="btn sm ghost" data-act="adminSet" data-id="'+x.id+'" data-s="approved">موافقة إدارية</button>':'')
     +'</div></div>';});
   h+='</div>';
+  h+=analytics();
   var pendOwners=DB.owners.filter(function(o){return o.status==='pending';});
   var drafts=DB.chalets.filter(function(c){return c.status==='draft';});
   h+='<div class="panel" style="margin-top:16px"><h2>طلبات الملاك</h2>';
