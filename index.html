@@ -169,6 +169,7 @@ footer .fine{border-top:1px solid rgba(255,255,255,.14);margin-top:22px;padding-
   </div>
 </header>
 <main id="app"></main>
+<div id="bar" style="position:fixed;inset-inline:0;bottom:0;z-index:60;background:#fff;border-top:1px solid #E7E1D6;display:flex;justify-content:space-around;padding:8px 0 calc(8px + env(safe-area-inset-bottom));font-size:11.5px"></div>
 <footer>
   <div class="wrap">
     <div class="cols">
@@ -195,308 +196,254 @@ footer .fine{border-top:1px solid rgba(255,255,255,.14);margin-top:22px;padding-
 <script>
 (function(){
 'use strict';
-/* ---------- helpers ---------- */
 var $=function(s,r){return (r||document).querySelector(s);};
-var $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s));};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function money(n){return (Math.round(Number(n)||0)).toLocaleString('en-US');}
 function iso(d){var y=d.getFullYear(),m=('0'+(d.getMonth()+1)).slice(-2),dd=('0'+d.getDate()).slice(-2);return y+'-'+m+'-'+dd;}
 function today(){return iso(new Date());}
 function pd(s){var p=String(s).split('-');return new Date(+p[0],+p[1]-1,+p[2],12);}
 function addDays(s,n){var d=pd(s);d.setDate(d.getDate()+n);return iso(d);}
+function nights(a,b){return Math.round((pd(b)-pd(a))/86400000);}
+function fdate(s){var d=pd(s);return d.getDate()+'/'+(d.getMonth()+1)+'/'+d.getFullYear();}
 var MONTHS=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 var WD=['سبت','أحد','اثنين','ثلاثاء','أربعاء','خميس','جمعة'];
+var VILLAGES=['بورتو السخنة','مارينا وادي دجلة','ستيلا دي ماري','ليلاند','بلو باي','بيت الوطن'];
 
-/* ---------- sample artwork (no stock photos) ---------- */
-function scene(v){
-  var P=[
-    {sky:['#0A2342','#2C6E8F','#F6C88B'],sea:'#0E5A6E',pool:'#7FD3D3',sand:'#EFE2C8',wall:'#FBF7F0',roof:'#123A5E',sun:'#FFE3B0'},
-    {sky:['#123A5E','#3E8FA8','#FFE0B2'],sea:'#0C4E63',pool:'#8FE0DE',sand:'#F3E8D2',wall:'#FFFFFF',roof:'#17A2A2',sun:'#FFF0CF'},
-    {sky:['#0A2342','#276A84','#E9A97C'],sea:'#0B4A5E',pool:'#6FCBCB',sand:'#E9DBC0',wall:'#F7F3EC',roof:'#0E7C7C',sun:'#FFD9A0'},
-    {sky:['#1B4A6B','#4F97AC','#FBE3C0'],sea:'#12657A',pool:'#9AE3E0',sand:'#F6EDDA',wall:'#FFFFFF',roof:'#0A2342',sun:'#FFF4DC'}
-  ][v%4];
-  var s='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" preserveAspectRatio="xMidYMid slice">'
-  +'<defs><linearGradient id="g'+v+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+P.sky[0]+'"/><stop offset=".55" stop-color="'+P.sky[1]+'"/><stop offset="1" stop-color="'+P.sky[2]+'"/></linearGradient>'
-  +'<linearGradient id="w'+v+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+P.pool+'"/><stop offset="1" stop-color="'+P.sea+'"/></linearGradient></defs>'
-  +'<rect width="800" height="600" fill="url(#g'+v+')"/>'
-  +'<circle cx="'+(v%2?640:150)+'" cy="150" r="52" fill="'+P.sun+'" opacity=".95"/>'
-  +'<rect y="300" width="800" height="180" fill="url(#w'+v+')" opacity=".95"/>'
-  +'<g stroke="#ffffff" stroke-opacity=".18" stroke-width="2"><path d="M0 326h800"/><path d="M0 352h800"/><path d="M0 380h800"/></g>'
-  +'<rect y="462" width="800" height="138" fill="'+P.sand+'"/>'
-  +'<g><rect x="70" y="352" width="250" height="112" fill="'+P.wall+'"/><path d="M50 352l145-74 145 74z" fill="'+P.roof+'"/>'
-  +'<rect x="112" y="392" width="52" height="42" fill="#8FBECB" opacity=".9"/><rect x="228" y="392" width="52" height="42" fill="#8FBECB" opacity=".9"/>'
-  +'<rect x="182" y="420" width="42" height="44" fill="'+P.roof+'" opacity=".85"/></g>'
-  +'<rect x="392" y="500" width="330" height="62" rx="10" fill="'+P.pool+'" opacity=".95"/>'
-  +'<rect x="392" y="500" width="330" height="10" rx="5" fill="#ffffff" opacity=".35"/>'
-  +'<g fill="#0E4B3A" opacity=".85"><path d="M712 600c0-58 9-102 9-102s9 44 9 102z"/><path d="M697 528c-28-9-41-33-41-33s35 2 41 33z"/><path d="M736 522c26-11 37-35 37-35s-33 6-37 35z"/></g>'
-  +'</svg>';
-  return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s);
-}
+function scene(v){var P=[{a:'#0A2342',b:'#2C6E8F',c:'#F6C88B',sea:'#0E5A6E',pool:'#7FD3D3',sand:'#EFE2C8',wall:'#FBF7F0',roof:'#123A5E',sun:'#FFE3B0'},
+{a:'#123A5E',b:'#3E8FA8',c:'#FFE0B2',sea:'#0C4E63',pool:'#8FE0DE',sand:'#F3E8D2',wall:'#FFFFFF',roof:'#17A2A2',sun:'#FFF0CF'},
+{a:'#0A2342',b:'#276A84',c:'#E9A97C',sea:'#0B4A5E',pool:'#6FCBCB',sand:'#E9DBC0',wall:'#F7F3EC',roof:'#0E7C7C',sun:'#FFD9A0'},
+{a:'#1B4A6B',b:'#4F97AC',c:'#FBE3C0',sea:'#12657A',pool:'#9AE3E0',sand:'#F6EDDA',wall:'#FFFFFF',roof:'#0A2342',sun:'#FFF4DC'}][v%4];
+var s='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="g'+v+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+P.a+'"/><stop offset=".55" stop-color="'+P.b+'"/><stop offset="1" stop-color="'+P.c+'"/></linearGradient><linearGradient id="w'+v+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+P.pool+'"/><stop offset="1" stop-color="'+P.sea+'"/></linearGradient></defs><rect width="800" height="600" fill="url(#g'+v+')"/><circle cx="'+(v%2?640:150)+'" cy="150" r="52" fill="'+P.sun+'" opacity=".95"/><rect y="300" width="800" height="180" fill="url(#w'+v+')" opacity=".95"/><g stroke="#ffffff" stroke-opacity=".18" stroke-width="2"><path d="M0 326h800"/><path d="M0 352h800"/><path d="M0 380h800"/></g><rect y="462" width="800" height="138" fill="'+P.sand+'"/><g><rect x="70" y="352" width="250" height="112" fill="'+P.wall+'"/><path d="M50 352l145-74 145 74z" fill="'+P.roof+'"/><rect x="112" y="392" width="52" height="42" fill="#8FBECB" opacity=".9"/><rect x="228" y="392" width="52" height="42" fill="#8FBECB" opacity=".9"/><rect x="182" y="420" width="42" height="44" fill="'+P.roof+'" opacity=".85"/></g><rect x="392" y="500" width="330" height="62" rx="10" fill="'+P.pool+'" opacity=".95"/><g fill="#0E4B3A" opacity=".85"><path d="M712 600c0-58 9-102 9-102s9 44 9 102z"/><path d="M697 528c-28-9-41-33-41-33s35 2 41 33z"/><path d="M736 522c26-11 37-35 37-35s-33 6-37 35z"/></g></svg>';
+return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s);}
 
-/* ---------- demo data (all sample) ---------- */
-var VILLAGE_CEILING={'بورتو السخنة':2200,'مارينا وادي دجلة':2800,'ستيلا دي ماري':1700,'ليلاند':2000,'بلو باي':2400,'بيت الوطن':1900};
-function C(o){return o;}
-var CHALETS=[
- C({id:'sh-01',code:'SH-001',name:'شاليه بورتو السخنة — فيو بحر',village:'بورتو السخنة',area:'المرحلة الأولى، قريب من الشاطئ',type:'شاليه',bedrooms:2,baths:2,capacity:5,floor:'أرضي بحديقة',view:'بحر',price:1800,weekly:11000,minStay:2,
-   amenities:['مكيّف','واي فاي','مطبخ كامل','مسبح مشترك','شاطئ خاص','باركينج'],rules:['عائلات وأزواج فقط','ممنوع التدخين داخل الوحدة','الوصول بعد 2 الظهر والخروج قبل 12'],
-   checkIn:'2 الظهر',checkOut:'12 الظهر',photos:4,status:'published',sample:true,inspected:null,notes:'',bookings:[{from:addDays(today(),18),to:addDays(today(),21)}]}),
- C({id:'sh-02',code:'SH-002',name:'شاليه مارينا وادي دجلة',village:'مارينا وادي دجلة',area:'المرحلة الثانية، فيو مباشر على البحر',type:'شاليه',bedrooms:3,baths:2,capacity:6,floor:'أول',view:'بحر',price:2400,weekly:15000,minStay:3,
-   amenities:['مكيّف','واي فاي','مطبخ كامل','مسبح','شاطئ خاص','مصعد','باركينج'],rules:['عائلات فقط','ممنوع الحفلات','الخروج قبل 12'],
-   checkIn:'2 الظهر',checkOut:'12 الظهر',photos:4,status:'published',sample:true,inspected:null,notes:'',bookings:[]}),
- C({id:'sh-03',code:'SH-003',name:'استوديو ستيلا دي ماري',village:'ستيلا دي ماري',area:'قريب من المطاعم والبحر',type:'استوديو',bedrooms:1,baths:1,capacity:3,floor:'دور تاني',view:'حديقة',price:1400,weekly:8500,minStay:2,
-   amenities:['مكيّف','واي فاي','مطبخ صغير','مسبح','شاطئ خاص'],rules:['عائلات وأزواج','ممنوع التدخين'],
-   checkIn:'3 العصر',checkOut:'11 الصبح',photos:4,status:'published',sample:true,inspected:null,notes:'',bookings:[]}),
- C({id:'sh-04',code:'SH-004',name:'شاليه ليلاند بحديقة خاصة',village:'ليلاند',area:'الحي الأول',type:'شاليه',bedrooms:2,baths:1,capacity:4,floor:'أرضي',view:'حديقة',price:1600,weekly:9800,minStay:2,
-   amenities:['مكيّف','واي فاي','مطبخ كامل','حديقة','باركينج'],rules:['عائلات فقط','ممنوع الحيوانات'],
-   checkIn:'2 الظهر',checkOut:'12 الظهر',photos:4,status:'published',sample:true,inspected:null,notes:'',bookings:[]}),
- C({id:'sh-05',code:'SH-005',name:'شاليه بلو باي — بسين خاص',village:'بلو باي',area:'منطقة البسينات',type:'شاليه',bedrooms:3,baths:3,capacity:7,floor:'أرضي',view:'بسين',price:2300,weekly:14500,minStay:3,
-   amenities:['مكيّف','واي فاي','مطبخ كامل','بسين خاص','شاطئ خاص','باركينج'],rules:['عائلات فقط','ممنوع الحفلات','الخروج قبل 12'],
-   checkIn:'2 الظهر',checkOut:'12 الظهر',photos:4,status:'published',sample:true,inspected:null,notes:'',bookings:[]}),
- C({id:'sh-06',code:'SH-006',name:'شاليه بيت الوطن',village:'بيت الوطن',area:'المرحلة الثالثة',type:'شاليه',bedrooms:2,baths:2,capacity:5,floor:'أول',view:'بحر',price:1750,weekly:10500,minStay:2,
-   amenities:['مكيّف','واي فاي','مطبخ كامل','مسبح','شاطئ خاص'],rules:['عائلات وأزواج','ممنوع التدخين'],
-   checkIn:'2 الظهر',checkOut:'12 الظهر',photos:4,status:'published',sample:true,inspected:null,notes:'',bookings:[]}),
- C({id:'sh-07',code:'SH-007',name:'شاليه بورتو — سعر مرفوض',village:'بورتو السخنة',area:'المرحلة الثانية',type:'شاليه',bedrooms:2,baths:2,capacity:4,floor:'تاني',view:'بحر',price:3200,weekly:20000,minStay:2,
-   amenities:['مكيّف','واي فاي','مسبح'],rules:['عائلات فقط'],
-   checkIn:'2 الظهر',checkOut:'12 الظهر',photos:4,status:'draft',sample:true,inspected:null,notes:'السعر أعلى من سقف القرية، فالوحدة مش منشورة.',bookings:[]})
-];
-function ceilingFor(c){return VILLAGE_CEILING[c.village]||null;}
-function overCeiling(c){var k=ceilingFor(c);return k!=null && c.price>k;}
-function isBooked(c,d){return (c.bookings||[]).some(function(b){return d>=b.from&&d<b.to;});}
-function villageList(){var out=[];CHALETS.forEach(function(c){if(out.indexOf(c.village)<0)out.push(c.village);});return out;}
-function published(){return CHALETS.filter(function(c){return c.status==='published'&&!overCeiling(c);});}
-function byId(id){for(var i=0;i<CHALETS.length;i++)if(CHALETS[i].id===id)return CHALETS[i];return null;}
+/* ---------- store (mirrors the Postgres tables) ---------- */
+var KEY='sokhnaHub.v4';
+var SEED={
+  chalets:[
+   {id:'sh-01',code:'SH-001',name:'شاليه بورتو السخنة — فيو بحر',village:'بورتو السخنة',area:'المرحلة الأولى',bedrooms:2,baths:2,capacity:5,view:'بحر',price:1800,weekly:11000,minStay:2,owner:'01000000001',status:'published',sample:true,photos:1},
+   {id:'sh-02',code:'SH-002',name:'شاليه مارينا وادي دجلة',village:'مارينا وادي دجلة',area:'المرحلة الثانية',bedrooms:3,baths:2,capacity:6,view:'بحر',price:2400,weekly:15000,minStay:3,owner:'01000000002',status:'published',sample:true,photos:2},
+   {id:'sh-03',code:'SH-003',name:'استوديو ستيلا دي ماري',village:'ستيلا دي ماري',area:'قريب من البحر',bedrooms:1,baths:1,capacity:3,view:'حديقة',price:1400,weekly:8500,minStay:2,owner:'01000000003',status:'published',sample:true,photos:3},
+   {id:'sh-04',code:'SH-004',name:'شاليه ليلاند بحديقة',village:'ليلاند',area:'الحي الأول',bedrooms:2,baths:1,capacity:4,view:'حديقة',price:1600,weekly:9800,minStay:2,owner:'01000000004',status:'published',sample:true,photos:0},
+   {id:'sh-05',code:'SH-005',name:'شاليه بلو باي — بسين خاص',village:'بلو باي',area:'منطقة البسينات',bedrooms:3,baths:3,capacity:7,view:'بسين',price:2300,weekly:14500,minStay:3,owner:'01000000005',status:'published',sample:true,photos:1},
+   {id:'sh-06',code:'SH-006',name:'شاليه بيت الوطن',village:'بيت الوطن',area:'المرحلة الثالثة',bedrooms:2,baths:2,capacity:5,view:'بحر',price:1750,weekly:10500,minStay:2,owner:'01000000006',status:'published',sample:true,photos:2},
+   {id:'sh-07',code:'SH-007',name:'شاليه بورتو — سعر مرفوض',village:'بورتو السخنة',area:'المرحلة الثانية',bedrooms:2,baths:2,capacity:4,view:'بحر',price:3200,weekly:20000,minStay:2,owner:'01000000007',status:'published',sample:true,photos:3}
+  ],
+  ceilings:{'بورتو السخنة':2200,'مارينا وادي دجلة':2800,'ستيلا دي ماري':1700,'ليلاند':2000,'بلو باي':2400,'بيت الوطن':1900},
+  inspections:[], bookings:[], user:null, seq:1
+};
+function load(){try{var r=localStorage.getItem(KEY);if(!r)return JSON.parse(JSON.stringify(SEED));var d=JSON.parse(r);return d&&d.chalets?d:JSON.parse(JSON.stringify(SEED));}catch(e){return JSON.parse(JSON.stringify(SEED));}}
+var DB=load();
+function save(){try{localStorage.setItem(KEY,JSON.stringify(DB));}catch(e){alert('مساحة المتجر امتلت');}}
+function chalet(id){for(var i=0;i<DB.chalets.length;i++)if(DB.chalets[i].id===id)return DB.chalets[i];return null;}
+function ceiling(c){return DB.ceilings[c.village]||null;}
+function over(c){var k=ceiling(c);return k!=null&&c.price>k;}
+function verified(c){return DB.inspections.some(function(i){return i.chalet===c.id;});}
+function lastVisit(c){var d=DB.inspections.filter(function(i){return i.chalet===c.id;}).map(function(i){return i.date;}).sort();return d.length?d[d.length-1]:null;}
+function isBooked(c,d){return DB.bookings.some(function(b){return b.chalet===c.id&&['approved','deposit_pending','confirmed','checked_in','completed'].indexOf(b.status)>=0&&d>=b.from&&d<b.to;});}
+function published(){return DB.chalets.filter(function(c){return c.status==='published'&&!over(c);});}
+function me(){return DB.user;}
+function isAdmin(){return DB.user&&DB.user.role==='admin';}
+function isOwner(){return DB.user&&(DB.user.role==='owner'||DB.user.role==='admin');}
+var STATUS={request:'طلب جديد',approved:'موافق عليه',deposit_pending:'عربون تحت المراجعة',confirmed:'مؤكد',checked_in:'اتسلم',completed:'خلص',declined:'مرفوض'};
+var STATUS_C={request:'#B07A16',approved:'#1D7A4C',deposit_pending:'#B07A16',confirmed:'#1D7A4C',checked_in:'#0E7C7C',completed:'#5D6E7C',declined:'#A8452C'};
 
-/* ---------- state ---------- */
-var ST={village:'',guests:'',maxPrice:'',verified:false,month:null,sort:'rec'};
-function monthNow(){if(!ST.month){var d=new Date();ST.month={y:d.getFullYear(),m:d.getMonth()};}return ST.month;}
-
-/* ---------- shared bits ---------- */
+function chip(st){return '<span style="display:inline-block;font-size:11px;font-weight:700;padding:3px 9px;border-radius:99px;background:'+STATUS_C[st]+'1A;color:'+STATUS_C[st]+'">'+STATUS[st]+'</span>';}
 function card(c){
-  return '<a class="card" href="#/c/'+c.id+'">'
-   +'<div class="ph"><img src="'+scene(c.photos)+'" alt="'+esc(c.name)+'" loading="lazy">'
-   +'<span class="tag sample">بيانات عيّنة</span>'
-   +(overCeiling(c)?'':'<span class="tag range">داخل النطاق المعتمد</span>')
-   +'</div>'
-   +'<div class="body"><h3>'+esc(c.name)+'</h3>'
-   +'<div class="meta"><span>'+esc(c.village)+'</span><span>'+c.bedrooms+' غرف</span><span>لحد '+c.capacity+' ضيوف</span><span>فيو '+esc(c.view)+'</span></div>'
-   +'<div class="row"><div class="price">'+money(c.price)+' <small>جنيه / ليلة</small></div><span class="btn sm ghost">التفاصيل</span></div>'
-   +'</div></a>';
+  var v=verified(c);
+  return '<a class="card" href="#/c/'+c.id+'"><div class="ph"><img src="'+scene(c.photos)+'" alt="'+esc(c.name)+'" loading="lazy">'
+  +'<span class="tag sample">بيانات عيّنة</span>'
+  +(v?'<span class="tag" style="top:10px;inset-inline-start:auto;inset-inline-end:10px;background:rgba(29,122,76,.95);color:#fff">اتزارت '+lastVisit(c)+'</span>':'')
+  +'</div><div class="body"><h3>'+esc(c.name)+'</h3>'
+  +'<div class="meta"><span>'+esc(c.village)+'</span><span>'+c.bedrooms+' غرف</span><span>لحد '+c.capacity+' ضيوف</span></div>'
+  +'<div class="row"><div class="price">'+money(c.price)+' <small>جنيه / ليلة</small></div><span class="btn sm ghost">التفاصيل</span></div></div></a>';
 }
-function calHTML(c){
-  var m=monthNow(),y=m.y,mo=m.m;
-  var startIdx=(new Date(y,mo,1,12).getDay()+1)%7, days=new Date(y,mo+1,0).getDate();
-  var h='<div class="cal"><div class="cal-head"><strong>'+MONTHS[mo]+' '+y+'</strong><div class="cal-nav">'
-   +'<button type="button" data-act="mnext">‹</button><button type="button" data-act="mprev">›</button></div></div><div class="cal-grid">';
-  WD.forEach(function(w){h+='<div class="cal-wd">'+w+'</div>';});
-  for(var i=0;i<startIdx;i++)h+='<div></div>';
-  for(var d=1;d<=days;d++){
-    var ds=iso(new Date(y,mo,d,12)),cls='cal-day';
-    if(ds<today())cls+=' past';
-    if(isBooked(c,ds))cls+=' booked';
-    h+='<div class="'+cls+'">'+d+'</div>';
-  }
-  h+='</div><div class="legend"><span><i style="background:#F6DFD9"></i>محجوز</span><span>التواريخ دي مش متاحة للحجز</span></div></div>';
-  return h;
-}
-
-/* ---------- home ---------- */
 function viewHome(){
-  var list=published();
-  var h='<section class="hero"><div class="wrap"><div class="inner">'
-   +'<span class="eyebrow"><i></i> وسيط موثوق في العين السخنة</span>'
-   +'<h1>مش بتأجّر شالية.<br>انت بتشتري طمأنينة.</h1>'
-   +'<p class="lead">سوخنة هَب بتوصل الضيف بصاحب الشالية، بعد ما حد يزور الوحدة ويتأكد إنها حقيقية، والسعر جوه نطاق معتمد للمنطقة.</p>'
-   +'<div class="searchbar">'
-     +'<div class="fld"><label>القرية</label><select id="f-village"><option value="">كل القرى</option>'+villageList().map(function(v){return '<option>'+esc(v)+'</option>';}).join('')+'</select></div>'
-     +'<div class="fld"><label>عدد الضيوف</label><select id="f-guests"><option value="">أي عدد</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option></select></div>'
-     +'<div class="fld"><label>أقصى سعر لليلة</label><select id="f-price"><option value="">بدون حد</option><option value="1500">لحد 1500</option><option value="2000">لحد 2000</option><option value="2500">لحد 2500</option></select></div>'
-     +'<button type="button" class="btn" data-act="search">ابحث</button>'
-   +'</div></div></div></section>'
-   +'<div class="wrap"><div class="trust">'
-   +'<div><b>زيارة قبل النشر</b><span>التحقق</span><br>مفيش وحدة بتتنشر قبل ما حد من سوخنة هَب يزورها ويصوّرها.</div>'
-   +'<div><b>سعر داخل نطاق</b><span>العدالة</span><br>كل قرية ليها سقف سعر، والوحدة اللي تعدّيه مش بتتنشر.</div>'
-   +'<div><b>كلام جوه المنصة</b><span>الخصوصية</span><br>التواصل بين الضيف وصاحب الشالية من خلال سوخنة هَب.</div>'
-   +'</div>';
-  h+='<section class="blk"><div class="sec-head"><h2>الوحدات المعروضة</h2><span>'+list.length+' وحدة · بيانات عيّنة</span></div>'
-   +'<div class="grid">'+list.map(card).join('')+'</div>'
-   +'<p class="note">كل الوحدات اللي فوق نماذج توضيحية، مش وحدات حقيقية. الوحدات الحقيقية بتظهر بعلامة «اتزارت» وتاريخ آخر زيارة.</p>'
-   +'</section>';
-  h+='<section class="blk"><div class="sec-head"><h2>إزاي بنشتغل</h2><a href="#/how" class="btn sm ghost">التفاصيل</a></div>'
-   +'<div class="grid">'
-   +'<div class="panel"><h2>١ · بنزور</h2><p class="note" style="font-size:13px">بنروح الوحدة، بنصوّرها، وبنشوف الشارع والمسبح والوصول. الوحدة اللي مش متزارة مش بتظهر.</p></div>'
-   +'<div class="panel"><h2>٢ · بنراجع السعر</h2><p class="note" style="font-size:13px">صاحب الشالية هو اللي بيسعّر. سوخنة هَب بتحط سقف للقرية والموسم، وبتشرح للمالك لو سعره فوقه.</p></div>'
-   +'<div class="panel"><h2>٣ · بنوصّل بأمان</h2><p class="note" style="font-size:13px">الطلب بيوصل لصاحب الشالية، وبعد الموافقة بيكمل الكلام جوه المنصة، والحجز ليه حالة واضحة في كل خطوة.</p></div>'
-   +'</div></section></div>';
-  return h;
+  var l=published();
+  return '<section class="hero"><div class="wrap"><div class="inner">'
+  +'<span class="eyebrow"><i></i> وسيط موثوق في العين السخنة</span>'
+  +'<h1>مش بتأجّر شالية.<br>انت بتشتري طمأنينة.</h1>'
+  +'<p class="lead">سوخنة هَب بتوصل الضيف بصاحب الشالية بعد زيارة ميدانية وسعر داخل نطاق معتمد، والكلام والحجز بيسيبوا سجل واضح.</p>'
+  +'<div class="searchbar"><div class="fld"><label>القرية</label><select id="f-village"><option value="">كل القرى</option>'+VILLAGES.map(function(v){return '<option>'+esc(v)+'</option>';}).join('')+'</select></div>'
+  +'<div class="fld"><label>عدد الضيوف</label><select id="f-guests"><option value="">أي عدد</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></div>'
+  +'<div class="fld"><label>أقصى سعر</label><select id="f-price"><option value="">بدون حد</option><option value="1500">1500</option><option value="2000">2000</option><option value="2500">2500</option></select></div>'
+  +'<button type="button" class="btn" data-act="search">ابحث</button></div></div></div></section>'
+  +'<div class="wrap"><div class="trust"><div><b>زيارة قبل النشر</b><span>التحقق</span><br>مفيش وحدة بتتنشر قبل زيارة مسجّلة بتاريخ.</div>'
+  +'<div><b>سعر داخل نطاق</b><span>العدالة</span><br>كل قرية ليها سقف، والوحدة اللي تعدّيه مش بتتنشر.</div>'
+  +'<div><b>حجز بسجل</b><span>الوضوح</span><br>كل طلب ليه حالة معروفة من أول لحظة.</div></div>'
+  +'<section class="blk"><div class="sec-head"><h2>الوحدات المعروضة</h2><span>'+l.length+' وحدة · بيانات عيّنة</span></div><div class="grid">'+l.map(card).join('')+'</div>'
+  +'<p class="note">الوحدات دي نماذج توضيحية. الوحدة الحقيقية بتظهر بعلامة «اتزارت» وتاريخ الزيارة.</p></section></div>';
 }
-
-/* ---------- search ---------- */
 function filtered(){
-  return published().filter(function(c){
-    if(ST.village && c.village!==ST.village) return false;
-    if(ST.guests && c.capacity<+ST.guests) return false;
-    if(ST.maxPrice && c.price>+ST.maxPrice) return false;
-    return true;
-  }).sort(function(a,b){ return ST.sort==='low'?a.price-b.price:(ST.sort==='high'?b.price-a.price:0); });
+  var v=ST.village,g=ST.guests,p=ST.maxPrice;
+  return published().filter(function(c){return (!v||c.village===v)&&(!g||c.capacity>=+g)&&(!p||c.price<=+p);});
 }
 function viewSearch(){
-  var res=filtered();
-  var h='<div class="wrap"><div class="crumbs"><a href="#/">الرئيسية</a> / الشاليهات</div>'
-   +'<div class="sec-head"><h2>الشاليهات المتاحة</h2><span>'+res.length+' نتيجة</span></div>';
-  h+='<div class="villages">'
-   +'<button type="button" class="vchip'+(ST.village?'':' on')+'" data-act="village" data-v="">كل القرى</button>'
-   + villageList().map(function(v){return '<button type="button" class="vchip'+(ST.village===v?' on':'')+'" data-act="village" data-v="'+esc(v)+'">'+esc(v)+'</button>';}).join('')
-   +'</div>';
-  h+='<div class="panel" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end;margin-bottom:16px">'
-   +'<div class="fld" style="min-width:0"><label>عدد الضيوف</label><select data-act="guests"><option value="">أي عدد</option>'
-   +[2,3,4,5,6,7].map(function(n){return '<option value="'+n+'"'+(String(ST.guests)===String(n)?' selected':'')+'>'+n+' ضيوف أو أكثر</option>';}).join('')+'</select></div>'
-   +'<div class="fld" style="min-width:0"><label>أقصى سعر</label><select data-act="maxprice"><option value="">بدون حد</option>'
-   +[1500,2000,2500].map(function(n){return '<option value="'+n+'"'+(String(ST.maxPrice)===String(n)?' selected':'')+'>لحد '+n+'</option>';}).join('')+'</select></div>'
-   +'<div class="fld" style="min-width:0;grid-column:span 2"><label>الترتيب</label><select data-act="sort"><option value="rec">الأنسب</option><option value="low"'+(ST.sort==='low'?' selected':'')+'>الأرخص</option><option value="high"'+(ST.sort==='high'?' selected':'')+'>الأغلى</option></select></div>'
-   +'</div>';
-  h+= res.length? '<div class="grid">'+res.map(card).join('')+'</div>' : '<div class="empty">مفيش وحدات مطابقة للفلاتر دي. جرّب توسّع البحث.</div>';
-  h+='<p class="note">الأسعار داخل النطاق المعتمد لكل قرية. الوحدات اللي فوق بيانات عيّنة.</p></div>';
-  return h;
+  var r=filtered();
+  var h='<div class="wrap"><div class="crumbs"><a href="#/">الرئيسية</a> / الشاليهات</div><div class="sec-head"><h2>الشاليهات</h2><span>'+r.length+' نتيجة</span></div>';
+  h+='<div class="villages"><button class="vchip'+(ST.village?'':' on')+'" data-act="village" data-v="">كل القرى</button>'
+  +VILLAGES.map(function(v){return '<button class="vchip'+(ST.village===v?' on':'')+'" data-act="village" data-v="'+esc(v)+'">'+esc(v)+'</button>';}).join('')+'</div>';
+  h+=r.length?'<div class="grid">'+r.map(card).join('')+'</div>':'<div class="empty">مفيش نتائج. وسّع الفلتر.</div>';
+  return h+'</div>';
 }
-
-/* ---------- property ---------- */
 function viewChalet(id){
-  var c=byId(id);
-  if(!c) return '<div class="wrap"><div class="empty" style="margin:30px 0">الوحدة مش موجودة. <a href="#/search">كل الشاليهات</a></div></div>';
-  var ceil=ceilingFor(c), over=overCeiling(c);
-  var h='<div class="wrap"><div class="crumbs"><a href="#/">الرئيسية</a> / <a href="#/search">الشاليهات</a> / '+esc(c.village)+'</div>';
-  h+='<div class="gallery">'+[0,1,2,3].map(function(i){return '<a href="javascript:void 0"><img src="'+scene(c.photos+i)+'" alt="'+esc(c.name)+' — صورة '+(i+1)+'"></a>';}).join('')+'</div>';
-  h+='<div class="two-col"><div>';
-  h+='<h1 class="serif" style="font-size:28px;margin:0 0 6px;color:var(--navy)">'+esc(c.name)+'</h1>';
-  h+='<div class="meta" style="color:var(--muted);font-size:13.5px;margin-bottom:12px">'+esc(c.village)+' · '+esc(c.area)+' · كود <span dir="ltr" style="white-space:nowrap;display:inline-block">'+esc(c.code)+'</span></div>';
-  h+='<div class="facts">'
-    +'<div class="fact"><b>'+c.bedrooms+'</b><span>غرف نوم</span></div>'
-    +'<div class="fact"><b>'+c.baths+'</b><span>حمام</span></div>'
-    +'<div class="fact"><b>'+c.capacity+'</b><span>أقصى ضيوف</span></div>'
-    +'<div class="fact"><b>'+esc(c.view)+'</b><span>الفيو</span></div>'
-    +'</div>';
-  h+='<div class="panel" style="margin-top:18px"><h2>الوحدة</h2>'
-    +'<p class="note" style="font-size:13px;margin:0">'+esc(c.type)+' في '+esc(c.village)+'، '+esc(c.area)+'، الدور: '+esc(c.floor)+'. الحد الأدنى للإقامة '+c.minStay+' ليالي.</p>'
-    +'<h3>المميزات</h3><div class="amen">'+c.amenities.map(function(a){return '<div><i></i>'+esc(a)+'</div>';}).join('')+'</div>'
-    +'<h3>قواعد الوحدة</h3><ul class="rules">'+c.rules.map(function(r){return '<li>'+esc(r)+'</li>';}).join('')+'</ul>'
-    +'<h3>الدخول والخروج</h3><p class="note" style="font-size:13px;margin:0">الوصول من '+esc(c.checkIn)+' · الخروج قبل '+esc(c.checkOut)+'.</p>'
-    +'</div>';
-  h+='<div class="panel" style="margin-top:18px"><h2>التواريخ المتاحة</h2>'+calHTML(c)+'</div>';
-  h+='<div class="panel" style="margin-top:18px"><h2>حالة التحقق</h2>'
-    +'<div class="badge-line gray">'+ (c.inspected? 'اتزارت في '+c.inspected : 'لم تُفتح بعد — الوحدة دي بيانات عيّنة، ومفيش لها زيارة مسجّلة') +'</div>'
-    +'<p class="note">علامة «اتزارت» مش بتظهر غير لما يكون فيه زيارة مسجّلة بتاريخ. إحنا مش بنمنح شارة تحقق لوحدة محدش شافها.</p>'
-    +'</div>';
-  h+='</div><div>';
-  h+='<div class="panel price-box sticky-panel">'
-    +'<div class="big">'+money(c.price)+' <small style="font-size:13px;color:var(--muted);font-weight:400">جنيه / ليلة</small></div>'
-    +'<div class="kv"><span>الأسبوع</span><b>'+money(c.weekly)+' جنيه</b></div>'
-    +'<div class="kv"><span>الحد الأدنى</span><b>'+c.minStay+' ليالي</b></div>'
-    +'<div class="kv"><span>سقف القرية</span><b>'+(ceil?money(ceil)+' جنيه':'—')+'</b></div>'
-    +(over?'<div class="warnbox" style="margin-top:12px">السعر أعلى من سقف '+esc(c.village)+'، فالوحدة مش منشورة.</div>'
-         :'<div class="badge-line">داخل النطاق المعتمد للقرية</div>')
-    +'<button type="button" class="btn turq block" data-act="request" data-id="'+c.id+'"'+(over?' disabled':'')+'>اطلب حجز</button>'
-    +'<p class="note">الطلب مش حجز مؤكد. صاحب الشالية بيوافق الأول، وبعدها بيتبعت العربون، وسوخنة هَب بتسجل الحالة.</p>'
-    +'<div class="badge-line gray" style="margin-top:10px">الدفع بين الضيف وصاحب الشالية — سوخنة هَب مش بتستلم ولا بتحتفظ بالفلوس</div>'
-    +'</div></div></div></div>';
+  var c=chalet(id); if(!c) return '<div class="wrap"><div class="empty">مش موجود</div></div>';
+  var v=verified(c),k=ceiling(c),o=over(c);
+  var h='<div class="wrap"><div class="crumbs"><a href="#/">الرئيسية</a> / <a href="#/search">الشاليهات</a> / '+esc(c.village)+'</div>'
+  +'<div class="gallery">'+[0,1,2].map(function(i){return '<a><img src="'+scene(c.photos+i)+'" alt=""></a>';}).join('')+'</div>'
+  +'<div class="two-col"><div><h1 class="serif" style="font-size:26px;margin:0 0 6px;color:var(--navy)">'+esc(c.name)+'</h1>'
+  +'<div class="meta" style="color:var(--muted);font-size:13px;margin-bottom:10px">'+esc(c.village)+' · '+esc(c.area)+' · كود <span dir="ltr">'+esc(c.code)+'</span></div>'
+  +'<div class="facts"><div class="fact"><b>'+c.bedrooms+'</b><span>غرف</span></div><div class="fact"><b>'+c.baths+'</b><span>حمام</span></div><div class="fact"><b>'+c.capacity+'</b><span>ضيوف</span></div><div class="fact"><b>'+esc(c.view)+'</b><span>فيو</span></div></div>'
+  +'<div class="panel" style="margin-top:16px"><h2>حالة التحقق</h2>'+(v?'<div class="badge-line">اتزارت في '+lastVisit(c)+'</div>':'<div class="badge-line gray">لم تُفتح بعد — مفيش زيارة مسجّلة</div>')
+  +'<p class="note">الشارة دي مش بتتفتح يدوي. بتظهر بس لما الأدمن يسجل زيارة بتاريخ.</p></div>'
+  +'<div class="panel" style="margin-top:14px"><h2>طلب حجز</h2>'+bookingForm(c)+'</div></div>'
+  +'<div><div class="panel sticky-panel price-box"><div class="big">'+money(c.price)+' <small style="font-size:12px;color:var(--muted);font-weight:400">جنيه / ليلة</small></div>'
+  +'<div class="kv"><span>الأسبوع</span><b>'+money(c.weekly)+'</b></div><div class="kv"><span>أقل إقامة</span><b>'+c.minStay+' ليالي</b></div>'
+  +'<div class="kv"><span>سقف القرية</span><b>'+(k?money(k):'—')+'</b></div>'
+  +(o?'<div class="warnbox" style="margin-top:10px">السعر أعلى من سقف القرية، فالوحدة مش منشورة.</div>':'<div class="badge-line">داخل النطاق المعتمد</div>')
+  +'<p class="note">الدفع بين الضيف وصاحب الشالية. سوخنة هَب مش بتستلم ولا بتحتفظ بفلوس.</p></div></div></div></div>';
+  return h;
+}
+function bookingForm(c){
+  if(!me()) return '<p class="note">لازم تدخل بالاسم والموبايل الأول عشان تبعت طلب.</p><a class="btn block" href="#/account">دخول سريع</a>';
+  var from=ST.from||'',to=ST.to||'',n=(from&&to)?nights(from,to):0,total=n*c.price;
+  var opts='';for(var i=1;i<=60;i++){var d=addDays(today(),i);if(!isBooked(c,d))opts+='<option value="'+d+'"'+(from===d?' selected':'')+'>'+fdate(d)+'</option>';}
+  var opts2='';for(var j=1;j<=60;j++){var d2=addDays(today(),j);if(!isBooked(c,d2))opts2+='<option value="'+d2+'"'+(to===d2?' selected':'')+'>'+fdate(d2)+'</option>';}
+  var h='<div class="two" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div class="fld"><label>الوصول</label><select data-act="from">'+opts+'</select></div><div class="fld"><label>المغادرة</label><select data-act="to">'+opts2+'</select></div></div>';
+  if(n>0)h+='<div class="kv"><span>'+n+' ليالي × '+money(c.price)+'</span><b>'+money(total)+' جنيه</b></div><div class="kv"><span>العربون 30%</span><b>'+money(Math.round(total*0.3))+' جنيه</b></div>';
+  h+='<button type="button" class="btn turq block" style="margin-top:10px" data-act="request" data-id="'+c.id+'">ابعت طلب حجز</button>';
+  h+='<p class="note">الطلب مش حجز مؤكد. صاحب الشالية بيوافق، وبعدها بيتسجل العربون.</p>';
   return h;
 }
 
-/* ---------- static pages ---------- */
-function viewHow(){
-  return '<div class="wrap"><div class="crumbs"><a href="#/">الرئيسية</a> / إزاي بنشتغل</div>'
-  +'<div class="sec-head"><h2>إزاي سوخنة هَب بتشتغل</h2><span>وسيط، مش مكتب إدارة</span></div>'
-  +'<div class="panel"><h2>دورنا</h2><p class="note" style="font-size:13.5px;margin:0">إحنا بنوصل الضيف بصاحب الشالية. بنزور الوحدة ونتأكد إنها حقيقية، بنراجع السعر جوه نطاق القرية، وبنخلي التواصل والحجز ليهم سجل واضح. مش بنستلم مفاتيح، ومش بننضف، ومش بندير الإقامة.</p></div>'
-  +'<div class="grid" style="margin-top:18px">'
-  +'<div class="panel"><h2>قبل النشر</h2><ul class="rules"><li>زيارة ميدانية وتصوير</li><li>مراجعة السعر مقابل سقف القرية</li><li>تسجيل تاريخ الزيارة</li></ul></div>'
-  +'<div class="panel"><h2>وقت الحجز</h2><ul class="rules"><li>الضيف بيبعت طلب بالتواريخ</li><li>صاحب الشالية بيوافق أو يرفض</li><li>العربون بين الطرفين، والحالة بتتسجل</li></ul></div>'
-  +'<div class="panel"><h2>بعد الإقامة</h2><ul class="rules"><li>تقييم من الطرفين</li><li>تحديث سجل الوحدة</li><li>الوحدة اللي بتشتكي منها بتتراجع</li></ul></div>'
-  +'</div></div>';
+function viewAccount(){
+  var u=me();
+  if(u) return '<div class="wrap"><div class="crumbs"><a href="#/">الرئيسية</a> / حسابي</div><div class="sec-head"><h2>حسابي</h2></div>'
+  +'<div class="panel"><div class="kv"><span>الاسم</span><b>'+esc(u.name)+'</b></div><div class="kv"><span>الموبايل</span><b dir="ltr">'+esc(u.phone)+'</b></div><div class="kv"><span>الدور</span><b>'+({guest:'ضيف',owner:'صاحب شالية',admin:'إدارة'})[u.role]+'</b></div>'
+  +'<button class="btn ghost block" style="margin-top:12px" data-act="switchRole">تبديل الدور (نسخة تجريبية)</button>'
+  +'<button class="btn danger block" style="margin-top:8px;border:1.5px solid #E8CFC7;color:#A8452C;background:#fff" data-act="logout">خروج</button></div>'
+  +'<p class="note">الدخول الحالي محفوظ على الجهاز ده. النسخة النهائية هتستخدم تسجيل خفيف مرتبط بقاعدة البيانات.</p></div>';
+  return '<div class="wrap"><div class="crumbs"><a href="#/">الرئيسية</a> / دخول</div><div class="sec-head"><h2>دخول سريع</h2><span>اسم وموبايل، بدون كلمة سر</span></div>'
+  +'<div class="panel"><div class="fld"><label>الاسم</label><input id="u-name" placeholder="اسمك"></div>'
+  +'<div class="fld"><label>الموبايل</label><input id="u-phone" inputmode="tel" placeholder="01xxxxxxxxx" dir="ltr"></div>'
+  +'<button class="btn block" data-act="login" style="margin-top:12px">دخول</button></div></div>';
 }
-function viewTrust(){
-  return '<div class="wrap"><div class="crumbs"><a href="#/">الرئيسية</a> / الثقة والتحقق</div>'
-  +'<div class="sec-head"><h2>الثقة مش شعار، دي إجراءات</h2><span>قابلة للفحص</span></div>'
-  +'<div class="panel"><h2>علامة «اتزارت»</h2><p class="note" style="font-size:13.5px;margin:0">العلامة بتظهر بس لما يكون فيه زيارة مسجّلة بتاريخ واسم. الوحدات المعروضة دلوقتي بيانات عيّنة، ومحدش زارها، فمفيش عليها العلامة دي.</p></div>'
-  +'<div class="panel" style="margin-top:14px"><h2>سقف السعر</h2><p class="note" style="font-size:13.5px;margin:0">كل قرية ليها سقف. المالك بيسعّر، وسوخنة هَب بتراجع. لو السعر فوق السقف، الوحدة مش بتتنشر، وبيتبعت للمالك السبب والحد المسموح.</p></div>'
-  +'<div class="panel" style="margin-top:14px"><h2>التواصل</h2><p class="note" style="font-size:13.5px;margin:0">التواصل بين الضيف وصاحب الشالية بيحصل جوه المنصة. إحنا بنمنع مشاركة الأرقام والإيميلات في المحادثة، وبنوضح إن مفيش طريقة تمنع كل الطرق — اللي بنعمله إننا بنصعّبها وبنحافظ على سجل.</p></div>'
-  +'</div>';
+function viewMy(){
+  var u=me(); if(!u) return viewAccount();
+  var b=DB.bookings.filter(function(x){return x.guest===u.phone;}).sort(function(a,b){return a.created<b.created?1:-1;});
+  var h='<div class="wrap"><div class="crumbs"><a href="#/">الرئيسية</a> / حجوزاتي</div><div class="sec-head"><h2>حجوزاتي</h2><span>'+b.length+'</span></div>';
+  if(!b.length)h+='<div class="empty">مفيش طلبات. اختار شالية وابعت طلب.</div>';
+  b.forEach(function(x){var c=chalet(x.chalet);
+    h+='<div class="panel" style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>'+esc(c?c.name:'—')+'</b>'+chip(x.status)+'</div>'
+    +'<div class="kv"><span>التواريخ</span><b>'+fdate(x.from)+' ← '+fdate(x.to)+'</b></div>'
+    +'<div class="kv"><span>الإجمالي</span><b>'+money(x.total)+' جنيه</b></div>'
+    +'<div class="kv"><span>العربون (30%)</span><b>'+money(x.deposit)+' جنيه</b></div>'
+    +(x.ref?'<div class="kv"><span>مرجع التحويل</span><b dir="ltr">'+esc(x.ref)+'</b></div>':'')
+    +(x.status==='approved'?'<div class="fld" style="margin-top:8px"><label>مرجع تحويل العربون (إنستاباي)</label><input data-act="ref" data-id="'+x.id+'" placeholder="رقم العملية" dir="ltr"></div><button class="btn sm turq" data-act="sendref" data-id="'+x.id+'">تم التحويل</button>':'')
+    +'</div>';});
+  return h+'</div>';
 }
-
-/* ---------- admin ---------- */
+function viewOwner(){
+  var u=me(); if(!u) return viewAccount();
+  var b=DB.bookings.slice().sort(function(a,b){return a.created<b.created?1:-1;});
+  var h='<div class="wrap"><div class="crumbs"><a href="#/">الرئيسية</a> / طلبات الملاك</div><div class="sec-head"><h2>طلبات الحجز</h2><span>'+b.length+'</span></div>';
+  if(!b.length)h+='<div class="empty">مفيش طلبات لسه.</div>';
+  b.forEach(function(x){var c=chalet(x.chalet);
+    h+='<div class="panel" style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>'+esc(c?c.name:'—')+'</b>'+chip(x.status)+'</div>'
+    +'<div class="kv"><span>الضيف</span><b>'+esc(x.name)+' · <span dir="ltr">'+esc(x.phone)+'</span></b></div>'
+    +'<div class="kv"><span>التواريخ</span><b>'+fdate(x.from)+' ← '+fdate(x.to)+' ('+x.nights+' ليالي)</b></div>'
+    +'<div class="kv"><span>الإجمالي / العربون</span><b>'+money(x.total)+' / '+money(x.deposit)+'</b></div>'
+    +(x.status==='request'?'<div style="display:flex;gap:8px;margin-top:10px"><button class="btn sm turq" data-act="approve" data-id="'+x.id+'">موافقة</button><button class="btn sm ghost" data-act="decline" data-id="'+x.id+'">رفض</button></div>':'')
+    +(x.status==='deposit_pending'?'<p class="note">المبلغ اتسجل، مستني تأكيد الإدارة.</p>':'')
+    +'</div>';});
+  return h+'</div>';
+}
 function viewAdmin(){
-  var all=CHALETS, pub=published(), draft=all.filter(overCeiling), pending=0;
-  var h='<div class="wrap"><div class="crumbs"><a href="#/">الرئيسية</a> / لوحة الإدارة</div>'
-   +'<div class="sec-head"><h2>لوحة الإدارة</h2><span>نسخة تطوير</span></div>'
-   +'<div class="facts" style="grid-template-columns:repeat(2,1fr);gap:12px">'
-   +'<div class="fact"><b>'+all.length+'</b><span>إجمالي الوحدات</span></div>'
-   +'<div class="fact"><b>0</b><span>وحدات متحقق منها</span></div>'
-   +'<div class="fact"><b>'+draft.length+'</b><span>مرفوضة بسبب السقف</span></div>'
-   +'<div class="fact"><b>'+pending+'</b><span>طلبات حجز جديدة</span></div>'
-   +'</div>'
-   +'<div class="warnbox" style="margin-top:14px">كل الوحدات بيانات عيّنة. مفيش وحدة متحقق منها لأن مفيش زيارات مسجّلة بعد — والشارة مش بتتفتح يدوي.</div>';
-  h+='<div class="panel" style="margin-top:18px"><h2>الوحدات</h2><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px">'
-   +'<tr style="color:var(--muted);text-align:start"><th style="text-align:start;padding:8px 6px">الكود</th><th style="text-align:start;padding:8px 6px">الوحدة</th><th style="text-align:start;padding:8px 6px">القرية</th><th style="text-align:start;padding:8px 6px">السعر</th><th style="text-align:start;padding:8px 6px">السقف</th><th style="text-align:start;padding:8px 6px">الحالة</th></tr>';
-  all.forEach(function(c){
-    var over=overCeiling(c);
-    h+='<tr style="border-top:1px solid var(--line)"><td style="padding:8px 6px">'+esc(c.code)+'</td><td style="padding:8px 6px">'+esc(c.name)+'</td><td style="padding:8px 6px">'+esc(c.village)+'</td><td style="padding:8px 6px">'+money(c.price)+'</td><td style="padding:8px 6px">'+money(ceilingFor(c)||0)+'</td><td style="padding:8px 6px">'+(over?'<span style="color:#A8452C;font-weight:700">مرفوضة</span>':'<span style="color:#1D7A4C;font-weight:700">منشورة</span>')+'</td></tr>';
-  });
-  h+='</table></div></div>';
-  h+='<div class="panel" style="margin-top:18px"><h2>سقف السعر لكل قرية</h2><div class="kv"><span>بورتو السخنة</span><b>'+money(VILLAGE_CEILING['بورتو السخنة'])+' جنيه</b></div>'
-   +'<div class="kv"><span>مارينا وادي دجلة</span><b>'+money(VILLAGE_CEILING['مارينا وادي دجلة'])+' جنيه</b></div>'
-   +'<div class="kv"><span>ستيلا دي ماري</span><b>'+money(VILLAGE_CEILING['ستيلا دي ماري'])+' جنيه</b></div>'
-   +'<div class="kv"><span>ليلاند</span><b>'+money(VILLAGE_CEILING['ليلاند'])+' جنيه</b></div>'
-   +'<div class="kv"><span>بلو باي</span><b>'+money(VILLAGE_CEILING['بلو باي'])+' جنيه</b></div>'
-   +'<div class="kv"><span>بيت الوطن</span><b>'+money(VILLAGE_CEILING['بيت الوطن'])+' جنيه</b></div>'
-   +'<p class="note">تعديل السقف في النسخة الكاملة بيسجل من عدّله ووقت التعديل، وبيتبعت إشعار للمالكين المتأثرين.</p></div>';
-  h+='<p class="note">المرحلة الجاية: تسجيل الدخول والأدوار، تقويم التوفر، طلبات الحجز، المحادثة الداخلية، التقييمات، والسجل المالي اليدوي.</p></div>';
-  return h;
+  if(!isAdmin()) return '<div class="wrap"><div class="empty" style="margin-top:24px">اللوحة دي للإدارة. <a href="#/account">بدّل الدور</a> للتجربة.</div></div>';
+  var all=DB.chalets,pub=published(),draft=all.filter(over),pend=DB.bookings.filter(function(b){return b.status==='request';}).length;
+  var h='<div class="wrap"><div class="crumbs"><a href="#/">الرئيسية</a> / الإدارة</div><div class="sec-head"><h2>لوحة الإدارة</h2><span>نسخة تطوير</span></div>'
+  +'<div class="facts" style="grid-template-columns:repeat(2,1fr)"><div class="fact"><b>'+all.length+'</b><span>وحدات</span></div><div class="fact"><b>'+all.filter(verified).length+'</b><span>متحقق منها</span></div><div class="fact"><b>'+draft.length+'</b><span>مرفوضة بالسقف</span></div><div class="fact"><b>'+pend+'</b><span>طلبات جديدة</span></div></div>';
+  h+='<div class="panel" style="margin-top:16px"><h2>طلبات الحجز</h2>';
+  if(!DB.bookings.length)h+='<p class="note">مفيش طلبات.</p>';
+  DB.bookings.forEach(function(x){var c=chalet(x.chalet);
+    h+='<div style="border-top:1px solid var(--line);padding:10px 0"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:13.5px">'+esc(c?c.name:'—')+'</b>'+chip(x.status)+'</div>'
+    +'<div class="note" style="margin:4px 0">'+esc(x.name)+' · '+fdate(x.from)+' ← '+fdate(x.to)+' · '+money(x.total)+' جنيه · عربون '+money(x.deposit)+'</div>'
+    +'<div style="display:flex;gap:6px;flex-wrap:wrap">'
+    +(x.status==='approved'?'<button class="btn sm ghost" data-act="adminSet" data-id="'+x.id+'" data-s="deposit_pending">سجل العربون</button>':'')
+    +(x.status==='deposit_pending'?'<button class="btn sm turq" data-act="adminSet" data-id="'+x.id+'" data-s="confirmed">أكد العربون</button>':'')
+    +(x.status==='confirmed'?'<button class="btn sm ghost" data-act="adminSet" data-id="'+x.id+'" data-s="checked_in">تسجيل الوصول</button>':'')
+    +(x.status==='checked_in'?'<button class="btn sm ghost" data-act="adminSet" data-id="'+x.id+'" data-s="completed">إنهاء الحجز</button>':'')
+    +(x.status==='request'?'<button class="btn sm ghost" data-act="adminSet" data-id="'+x.id+'" data-s="approved">موافقة إدارية</button>':'')
+    +'</div></div>';});
+  h+='</div>';
+  h+='<div class="panel" style="margin-top:16px"><h2>زيارة وتحقّق</h2><div class="fld"><label>الوحدة</label><select id="insp-c">'+all.map(function(c){return '<option value="'+c.id+'">'+esc(c.name)+'</option>';}).join('')+'</select></div>'
+  +'<div class="fld"><label>تاريخ الزيارة</label><input id="insp-d" type="date" value="'+today()+'"></div>'
+  +'<div class="fld"><label>ملاحظات</label><input id="insp-n" placeholder="الوحدة مطابقة، التصوير تم"></div>'
+  +'<button class="btn block" data-act="inspect" style="margin-top:8px">سجّل الزيارة وفعّل الشارة</button>'
+  +'<p class="note">الشارة بتتفتح من هنا بس. مفيش طريقة تانية.</p></div>';
+  h+='<div class="panel" style="margin-top:16px"><h2>سقف السعر</h2>'+VILLAGES.map(function(v){return '<div class="kv"><span>'+esc(v)+'</span><b><input data-act="ceil" data-v="'+esc(v)+'" value="'+(DB.ceilings[v]||0)+'" style="width:80px;text-align:end;border:1px solid var(--line);border-radius:8px;padding:4px 6px" dir="ltr"></b></div>';}).join('')
+  +'<p class="note">أي وحدة سعرها فوق السقف بتخرج من القائمة المنشورة تلقائيًا.</p></div>';
+  return h+'</div>';
 }
 
-/* ---------- router ---------- */
+var ST={village:'',guests:'',maxPrice:'',from:null,to:null};
+function bar(){
+  var u=me();
+  var items=[['#/','الرئيسية'],['#/search','الشاليهات'],['#/my','حجوزاتي']];
+  if(isOwner())items.push(['#/owner','طلبات الملاك']);
+  items.push([u?'#/account':'#/account',u?'حسابي':'دخول']);
+  if(isAdmin())items.push(['#/admin','الإدارة']);
+  $('#bar').innerHTML=items.map(function(i){return '<a href="'+i[0]+'" style="color:#33475a;text-align:center;flex:1">'+i[1]+'</a>';}).join('');
+}
 function route(){
-  var parts=(location.hash.replace(/^#/,'')||'/').split('?')[0].split('/').filter(Boolean);
-  var app=$('#app'), h;
-  if(!parts.length) h=viewHome();
-  else if(parts[0]==='search') h=viewSearch();
-  else if(parts[0]==='c'&&parts[1]) h=viewChalet(parts[1]);
-  else if(parts[0]==='how') h=viewHow();
-  else if(parts[0]==='trust') h=viewTrust();
-  else if(parts[0]==='admin') h=viewAdmin();
-  else h='<div class="wrap"><div class="empty" style="margin:30px 0">الصفحة مش موجودة. <a href="#/">الرئيسية</a></div></div>';
-  app.innerHTML=h;
-  window.scrollTo(0,0);
+  var p=(location.hash.replace(/^#/,'')||'/').split('/').filter(Boolean),h;
+  if(!p.length)h=viewHome();
+  else if(p[0]==='search')h=viewSearch();
+  else if(p[0]==='c'&&p[1])h=viewChalet(p[1]);
+  else if(p[0]==='account')h=viewAccount();
+  else if(p[0]==='my')h=viewMy();
+  else if(p[0]==='owner')h=viewOwner();
+  else if(p[0]==='admin')h=viewAdmin();
+  else h='<div class="wrap"><div class="empty">مش موجود</div></div>';
+  $('#app').innerHTML=h; bar(); window.scrollTo(0,0);
 }
-
-/* ---------- events ---------- */
 document.addEventListener('click',function(e){
-  var el=e.target.closest('[data-act]'); if(!el) return;
-  var a=el.getAttribute('data-act');
-  if(a==='search'){
-    ST.village=$('#f-village')?$('#f-village').value:'';
-    ST.guests=$('#f-guests')?$('#f-guests').value:'';
-    ST.maxPrice=$('#f-price')?$('#f-price').value:'';
-    location.hash='#/search'; route(); return;
-  }
-  if(a==='village'){ ST.village=el.getAttribute('data-v')||''; route(); return; }
-  if(a==='mprev'||a==='mnext'){
-    var m=monthNow(), d=new Date(m.y,m.m+(a==='mnext'?1:-1),1,12);
-    ST.month={y:d.getFullYear(),m:d.getMonth()}; route(); return;
-  }
+  var el=e.target.closest('[data-act]'); if(!el)return; var a=el.getAttribute('data-act');
+  if(a==='search'){ST.village=$('#f-village').value;ST.guests=$('#f-guests').value;ST.maxPrice=$('#f-price').value;location.hash='#/search';route();return;}
+  if(a==='village'){ST.village=el.getAttribute('data-v')||'';route();return;}
+  if(a==='login'){
+    var n=($('#u-name')||{}).value||'',ph=(($('#u-phone')||{}).value||'').replace(/\D/g,'');
+    if(n.trim().length<2||!/^01\d{9}$/.test(ph)){alert('اكتب اسم ورقم موبايل مصري صحيح');return;}
+    DB.user={name:n.trim(),phone:ph,role:DB.user?DB.user.role:'guest'};save();route();return;}
+  if(a==='logout'){DB.user=null;save();location.hash='#/';route();return;}
+  if(a==='switchRole'){var r=DB.user.role;DB.user.role=r==='guest'?'owner':(r==='owner'?'admin':'guest');save();route();return;}
   if(a==='request'){
-    var c=byId(el.getAttribute('data-id'));
-    alert('طلب الحجز هيتفتح في المرحلة الجاية: تسجيل خفيف بالاسم والموبايل، اختيار التواريخ، وبعدها موافقة صاحب الشالية.\n\n'+(c?('الوحدة: '+c.name):''));
-    return;
-  }
+    var c=chalet(el.getAttribute('data-id'));
+    var f=ST.from,t=ST.to;
+    if(!f||!t||nights(f,t)<c.minStay){alert('اختار تواريخ، والحد الأدنى '+c.minStay+' ليالي');return;}
+    for(var d=f;d<t;d=addDays(d,1)){if(isBooked(c,d)){alert('في تواريخ محجوزة في المدى');return;}}
+    var n=nights(f,t),total=n*c.price;
+    DB.bookings.push({id:'b'+(DB.seq++),chalet:c.id,guest:me().phone,name:me().name,phone:me().phone,from:f,to:t,nights:n,total:total,deposit:Math.round(total*0.3),status:'request',created:new Date().toISOString(),ref:''});
+    save();ST.from=null;ST.to=null;location.hash='#/my';route();return;}
+  if(a==='approve'||a==='decline'||a==='adminSet'){
+    var id=el.getAttribute('data-id'),s=el.getAttribute('data-s')||(a==='approve'?'approved':'declined');
+    DB.bookings.forEach(function(b){if(b.id===id)b.status=s;});save();route();return;}
+  if(a==='sendref'){
+    var id2=el.getAttribute('data-id'),inp=document.querySelector('[data-act=ref][data-id="'+id2+'"]');
+    if(!inp||!inp.value.trim()){alert('اكتب رقم مرجع التحويل');return;}
+    DB.bookings.forEach(function(b){if(b.id===id2){b.ref=inp.value.trim();b.status='deposit_pending';}});save();route();return;}
+  if(a==='inspect'){
+    var cid=$('#insp-c').value,dt=$('#insp-d').value,nt=$('#insp-n').value;
+    if(!dt){alert('حدد تاريخ الزيارة');return;}
+    DB.inspections.push({id:'i'+(DB.seq++),chalet:cid,date:dt,notes:nt,by:me().phone});save();alert('الزيارة اتسجلت والشارة اتفعلت');route();return;}
 });
 document.addEventListener('change',function(e){
-  var el=e.target; if(!el||!el.getAttribute) return;
-  var a=el.getAttribute('data-act');
-  if(a==='guests'){ ST.guests=el.value; route(); }
-  if(a==='maxprice'){ ST.maxPrice=el.value; route(); }
-  if(a==='sort'){ ST.sort=el.value; route(); }
+  var el=e.target;
+  if(el.getAttribute&&el.getAttribute('data-act')==='from'){ST.from=el.value;route();}
+  if(el.getAttribute&&el.getAttribute('data-act')==='to'){ST.to=el.value;route();}
+  if(el.getAttribute&&el.getAttribute('data-act')==='ceil'){DB.ceilings[el.getAttribute('data-v')]=Number(el.value)||0;save();route();}
 });
 window.addEventListener('hashchange',route);
 route();
-if('serviceWorker' in navigator){ navigator.serviceWorker.register('sw.js').catch(function(){}); }
 })();
 </script>
 </body>
