@@ -309,15 +309,23 @@ var LocalProvider={
 
 /* --- provider B: Postgres through Supabase REST (same tables as the schema) --- */
 var SB={token:null,uid:null};
+var SKEY='sokhnaHub.session';
+function sbSaveSession(){try{if(SB.token)localStorage.setItem(SKEY,JSON.stringify({token:SB.token,uid:SB.uid,user:SB.user}));else localStorage.removeItem(SKEY);}catch(e){}}
+function sbRestoreSession(){try{var r=localStorage.getItem(SKEY);if(!r)return false;var d=JSON.parse(r);if(!d||!d.token)return false;SB.token=d.token;SB.uid=d.uid;SB.user=d.user||null;return true;}catch(e){return false;}}
 function sbUrl(p){return CFG.supabase.url.replace(/\/+$/,'')+'/'+p;}
 function sbFetch(p,opt){
   opt=opt||{};
   var h={'apikey':CFG.supabase.anonKey,'Content-Type':'application/json','Authorization':'Bearer '+(SB.token||CFG.supabase.anonKey)};
   if(opt.prefer)h['Prefer']=opt.prefer;else if((opt.method||'GET').toUpperCase()==='POST')h['Prefer']='return=representation';
   return fetch(sbUrl(p),{method:opt.method||'GET',headers:h,body:opt.body===undefined?undefined:JSON.stringify(opt.body)})
-    .then(function(r){return r.text().then(function(t){
-      if(!r.ok)throw new Error(r.status+' '+(t||'').slice(0,200));
-      return t?JSON.parse(t):null;});});
+    .then(function(r){
+      if(r.status===401&&SB.token){/* session expired: drop it and retry once as an anonymous client */
+        SB.token=null;SB.uid=null;SB.user=null;sbSaveSession();
+        return sbFetch(p,opt);
+      }
+      return r.text().then(function(t){
+        if(!r.ok)throw new Error(r.status+' '+(t||'').slice(0,200));
+        return t?JSON.parse(t):null;});});
 }
 function sbUuid(){
   if(window.crypto&&crypto.randomUUID)return crypto.randomUUID();
@@ -349,6 +357,7 @@ var SupabaseProvider={
   name:'supabase',
   source:'نسخة مباشرة · Postgres',
   load:function(){
+    sbRestoreSession();
     return sbFetch('rest/v1/chalets?select=*&order=price.asc').then(function(rows){
       var chalets=(rows||[]).map(mapChalet);
       return sbFetch('rest/v1/price_ceilings?select=village,max_price&season=eq.default').then(function(cs){
@@ -371,6 +380,7 @@ var SupabaseProvider={
   },
   signIn:function(u){
     var p;
+    if(!SB.token)sbRestoreSession();
     if(SB.token){p=Promise.resolve();}
     else{
       p=sbFetch('auth/v1/signup',{method:'POST',body:{}}).then(function(s){
@@ -387,11 +397,12 @@ var SupabaseProvider={
       return sbFetch('rest/v1/owners?select=status&user_id=eq.'+SB.uid).then(function(ow){
         var role=adm===true?'admin':((ow&&ow.length)?'owner':'guest');
         SB.user={name:u.name,phone:u.phone,role:role};
+        sbSaveSession();
         return SB.user;
       });
     });
   },
-  signOut:function(){SB.token=null;SB.uid=null;SB.user=null;return Promise.resolve();},
+  signOut:function(){SB.token=null;SB.uid=null;SB.user=null;sbSaveSession();return Promise.resolve();},
   setRole:function(){
     /* الأدوار بتيجي من الحساب نفسه في قاعدة البيانات، مفيش تبديل يدوي */
     return Promise.resolve(SB.user);
