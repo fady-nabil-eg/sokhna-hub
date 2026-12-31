@@ -28,7 +28,7 @@ button{font:inherit;cursor:pointer}
 /* header */
 header.top{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.94);backdrop-filter:saturate(1.4) blur(10px);border-bottom:1px solid var(--line)}
 .top .wrap{display:flex;align-items:center;justify-content:space-between;height:64px;gap:12px}
-.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;letter-spacing:.2px;color:var(--navy)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;letter-spacing:0;color:var(--navy)}
 .brand .mark{width:30px;height:30px;border-radius:10px;background:linear-gradient(150deg,var(--navy),var(--turq-2));display:grid;place-items:center}
 .brand .mark span{width:10px;height:10px;border-radius:50%;background:var(--gold)}
 .brand small{display:block;font-size:10.5px;font-weight:400;color:var(--muted);letter-spacing:0}
@@ -51,7 +51,7 @@ nav.links a:hover{color:var(--turq-2)}
 .fld{display:flex;flex-direction:column;gap:5px;padding:6px 10px;border-radius:12px}
 .panel .fld{background:#FBF9F4;border:1px solid var(--line);padding:8px 12px}
 .fld:focus-within{background:#F6FAFA;box-shadow:inset 0 0 0 1px #CFE3E3}
-.fld label{font-size:11px;color:var(--muted);font-weight:700;letter-spacing:.2px}
+.fld label{font-size:11px;color:var(--muted);font-weight:700;letter-spacing:0}
 .fld select,.fld input{border:0;background:transparent;font:inherit;font-size:14.5px;color:var(--ink);padding:2px 0;outline:none;width:100%}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:13px;padding:13px 20px;font-weight:700;font-size:14.5px;background:var(--navy);color:#fff;transition:transform .06s,filter .15s}
 .btn:active{transform:translateY(1px)}
@@ -166,6 +166,17 @@ footer{background:var(--navy);color:#C9D8E2;margin-top:48px;padding:34px 0 26px;
 #bar{position:fixed;inset-inline:0;bottom:0;z-index:60;background:#fff;border-top:1px solid #E7E1D6;display:flex;justify-content:space-around;padding:8px 0 calc(8px + env(safe-area-inset-bottom));font-size:11.5px}
 body{padding-bottom:calc(56px + env(safe-area-inset-bottom))}
 @media(min-width:760px){#bar{display:none}body{padding-bottom:0}}
+@media(max-width:759px){
+  body{padding-bottom:calc(70px + env(safe-area-inset-bottom))}
+  #bar{padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
+  #bar a,#bar button{min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+  .fld select,.fld input,.fld textarea{font-size:16px;min-height:32px}
+  .fld label{letter-spacing:0}
+  .btn,.btn.sm{min-height:44px;padding-top:11px;padding-bottom:11px}
+  .searchbar .btn{min-height:46px}
+}
+@media(max-width:380px){.two{grid-template-columns:1fr!important}}
+@media(hover:none){a,button{-webkit-tap-highlight-color:rgba(23,162,162,.15)}}
 footer .cols{display:grid;grid-template-columns:1fr;gap:20px}
 @media(min-width:700px){footer .cols{grid-template-columns:1.4fr 1fr 1fr}}
 footer h4{color:#fff;font-size:13px;margin:0 0 8px;letter-spacing:.3px}
