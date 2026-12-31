@@ -399,7 +399,9 @@ var SupabaseProvider={
               (ps||[]).forEach(function(p){bookings.forEach(function(b){if(b.id===p.booking_id)b.ref=p.reference||'';});});
               return sbFetch('rest/v1/owners?select=user_id,display_name,phone,status,created_at').then(function(os){
                 var owners=(os||[]).map(function(o){return {id:o.user_id,name:o.display_name,phone:o.phone,status:o.status,created:o.created_at};});
-                return {chalets:chalets,ceilings:ceilings,inspections:inspections,bookings:bookings,owners:owners,reviews:[],user:SB.user||null,seq:1};
+                return sbFetch('rest/v1/reviews?select=id,booking_id,author_id,chalet_id,about,rating,body,created_at,hidden&order=created_at.desc').then(function(rs){
+                var reviews=(rs||[]).map(function(r){return {id:r.id,booking:r.booking_id,author:r.author_id,chalet:r.chalet_id,about:r.about,rating:r.rating,body:r.body||'',created:r.created_at,hidden:!!r.hidden};});
+                return {chalets:chalets,ceilings:ceilings,inspections:inspections,bookings:bookings,owners:owners,reviews:reviews,user:SB.user||null,seq:1};});
               });
             });
           });
@@ -544,6 +546,28 @@ var Data={
   claimAdmin:function(ph){return this._p().claimAdmin(ph);},
   sendOtp:function(e){return this._p().sendOtp(e);},
   verifyOtp:function(e,t){return this._p().verifyOtp(e,t);}
+};
+
+/* review moderation + public trust profile (server-side, admin only for hiding) */
+Data.setReviewHidden=function(id,hidden){
+  if(CFG.provider!=='supabase'){
+    DB.reviews.forEach(function(r){if(r.id===id)r.hidden=!!hidden;});
+    return Promise.resolve(!!hidden);
+  }
+  return sbFetch('rest/v1/reviews?id=eq.'+encodeURIComponent(id),{method:'PATCH',
+    body:{hidden:!!hidden,hidden_at:hidden?new Date().toISOString():null}})
+    .then(function(){DB.reviews.forEach(function(r){if(r.id===id)r.hidden=!!hidden;});return !!hidden;});
+};
+Data.trustProfile=function(id){
+  if(CFG.provider!=='supabase'){
+    var b=DB.bookings.filter(function(x){return x.status==='completed'||x.status==='checked_in';});
+    var revs=DB.reviews.filter(function(r){return !r.hidden&&r.about!=='chalet';});
+    var avg=revs.length?revs.reduce(function(a,r){return a+r.rating;},0)/revs.length:null;
+    return Promise.resolve({id:id,name:'',member_since:null,
+      guest_stays:b.filter(function(x){return x.guest&&x.guest===id;}).length,
+      owner_stays:0,review_count:revs.length,avg_rating:avg?Number(avg.toFixed(1)):null,reviews:revs});
+  }
+  return sbFetch('rest/v1/rpc/trust_profile',{method:'POST',body:{p_user:id}});
 };
 
 var DB=null;
@@ -737,7 +761,7 @@ function viewChat(id){
   +'<div class="fld" style="margin-top:10px"><label>رسالة</label><input id="msg-body" placeholder="اكتب رسالتك"></div>'
   +'<button class="btn block" data-act="send" data-id="'+b.id+'">إرسال</button></div>'
   +'<div class="panel" style="margin-top:14px"><h2>بيانات التواصل</h2>'
-  +(op?'<div class="kv"><span>'+(mine?'صاحب الشالية':'الضيف')+'</span><b dir="ltr">'+esc(otherPhone||'—')+'</b></div><p class="note">الحجز مؤكد، فالتواصل المباشر متاح.</p>'
+  +(op?'<div class="kv"><span>'+(mine?'صاحب الشالية':'الضيف')+'</span><b dir="ltr">'+esc(otherPhone||'—')+'</b></div><p class="note">الحجز مؤكد، فالتواصل المباشر متاح.</p>'+(b.ownerId&&!mine?'<a class="btn sm ghost" href="#/u/'+b.ownerId+'">سجل صاحب الشالية</a>':'')
       :'<p class="note">الأرقام بتتفتح بعد تأكيد العربون. لحد ساعتها الكلام كله جوه المنصة.</p>')
   +'</div></div>';
   return h;
@@ -795,6 +819,36 @@ function analytics(){
   +'</div>';
   return h;
 }
+function viewProfile(id){
+  var h='<div class="wrap"><div class="crumbs"><a href="#/">الرئيسية</a> / الملف</div>'
+  +'<div id="tp-body"><div class="panel"><p class="note">بنحمّل الملف…</p></div></div></div>';
+  Data.trustProfile(id).then(function(t){
+    var el=document.getElementById('tp-body'); if(!el)return;
+    t=t||{};
+    var name=t.name||'مستخدم';
+    var since=t.member_since?('عضو من '+fdate(String(t.member_since).slice(0,10))):'';
+    var stays=(t.guest_stays||0)+(t.owner_stays||0);
+    var out='<div class="panel"><div class="sec-head" style="margin:0"><h2>'+esc(name)+'</h2>'
+      +(t.avg_rating?'<span class="rate"><span class="stars" dir="ltr">'+stars(t.avg_rating)+'</span><span class="note" dir="ltr">'+Number(t.avg_rating).toFixed(1)+'</span></span>':'')
+      +'</div>'
+      +(since?'<p class="note" style="margin:2px 0 10px">'+esc(since)+'</p>':'')
+      +'<div class="kpis" style="grid-template-columns:repeat(2,1fr)">'
+      +'<div class="kpi"><b>'+stays+'</b><span>إقامات مكتملة</span></div>'
+      +'<div class="kpi"><b>'+(t.review_count||0)+'</b><span>مراجعات</span></div>'
+      +'</div>'
+      +'<p class="note" style="margin-top:10px">ده سجل التعامل جوه سوخنة هَب. الأرقام بتتفتح للحجز المؤكد بس.</p></div>';
+    out+='<div class="panel" style="margin-top:14px"><h2>المراجعات</h2>';
+    var rs=t.reviews||[];
+    if(!rs.length)out+='<p class="note">مفيش مراجعات لسه.</p>';
+    rs.forEach(function(r){
+      out+='<div style="border-top:1px solid var(--line);padding:10px 0"><div class="stars" dir="ltr">'+stars(r.rating)+'</div>'
+      +'<div style="font-size:13.5px;margin-top:2px">'+esc(r.body||'')+'</div>'
+      +'<div class="note">'+(r.at?fdate(String(r.at).slice(0,10)):'')+'</div></div>';});
+    out+='</div>';
+    el.innerHTML=out;
+  }).catch(function(){var el=document.getElementById('tp-body');if(el)el.innerHTML='<div class="panel"><p class="note">مقدرناش نحمّل الملف دلوقتي.</p></div>';});
+  return h;
+}
 function viewAdmin(){
   if(!isAdmin()) return '<div class="wrap"><div class="empty" style="margin-top:24px">اللوحة دي للإدارة. <a href="#/account">بدّل الدور</a> للتجربة.</div></div>';
   var all=DB.chalets,pub=published(),draft=all.filter(over),pend=DB.bookings.filter(function(b){return b.status==='request';}).length;
@@ -814,6 +868,21 @@ function viewAdmin(){
     +'</div></div>';});
   h+='</div>';
   h+=analytics();
+  h+='<div class="panel" style="margin-top:16px"><h2>المراجعات</h2>';
+  if(!DB.reviews.length)h+='<p class="note">مفيش مراجعات لسه. المراجعة بتتفتح بعد إتمام الحجز.</p>';
+  DB.reviews.slice(0,30).forEach(function(r){
+    var who=r.about==='guest'?'عن الضيف':(r.about==='owner'?'عن صاحب الشالية':'عن الوحدة');
+    var c=chalet(r.chalet);
+    h+='<div style="border-top:1px solid var(--line);padding:10px 0'+(r.hidden?';opacity:.55':'')+'">'
+    +'<div style="display:flex;justify-content:space-between;align-items:center;gap:8px">'
+    +'<b style="font-size:13.5px">'+who+' · <span class="stars" dir="ltr">'+stars(r.rating)+'</span></b>'
+    +(r.hidden?'<span class="tag" style="position:static;background:#F6E7E3;color:#A8452C">مخفية</span>':'')
+    +'</div>'
+    +'<div class="note" style="margin:4px 0">'+esc(c?c.name:'—')+' · '+fdate((r.created||'').slice(0,10))+'</div>'
+    +'<div style="font-size:13.5px;margin-bottom:8px">'+esc(r.body||'')+'</div>'
+    +'<button class="btn sm '+(r.hidden?'turq':'ghost')+'" data-act="rev'+(r.hidden?'Show':'Hide')+'" data-id="'+r.id+'">'+(r.hidden?'رجّعها':'اخفيها')+'</button>'
+    +'</div>';});
+  h+='<p class="note">الإخفاء مش بيمسح المراجعة، ومحدش بيشوفها غير الإدارة.</p></div>';
   var pendOwners=DB.owners.filter(function(o){return o.status==='pending';});
   var drafts=DB.chalets.filter(function(c){return c.status==='draft';});
   h+='<div class="panel" style="margin-top:16px"><h2>طلبات الملاك</h2>';
@@ -860,6 +929,7 @@ function route(){
   else if(p[0]==='chat'&&p[1])h=viewChat(p[1]);
   else if(p[0]==='register')h=viewRegister();
   else if(p[0]==='admin')h=viewAdmin();
+  else if(p[0]==='u'&&p[1])h=viewProfile(p[1]);
   else h='<div class="wrap"><div class="empty">مش موجود</div></div>';
   $('#app').innerHTML=h; bar(); window.scrollTo(0,0);
 }
@@ -913,6 +983,10 @@ document.addEventListener('click',function(e){
       return Data.signIn({name:nm,phone:ph2,role:'guest'});
     }).then(function(u){DB.user=u;alert('اتأكد الإيميل ودخلت');location.hash='#/my';route();})
       .catch(function(e){var m=String(e&&e.message||e);alert(/429|rate|limit/i.test(m)?'محاولات كتير، استنى شوية وجرّب تاني':'الكود مش صح أو انتهت صلاحيته');});return;}
+  if(a==='revHide'||a==='revShow'){
+    var rid=el.getAttribute('data-id'),hide=(a==='revHide');
+    if(!isAdmin()){alert('الإخفاء للإدارة بس');return;}
+    Data.setReviewHidden(rid,hide).then(function(){route();}).catch(fail);return;}
   if(a==='claimAdmin'){
     var cph=(me()&&me().phone)||'';
     Data.claimAdmin(cph).then(function(ok){
