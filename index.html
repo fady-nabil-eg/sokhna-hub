@@ -239,7 +239,7 @@ return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s);}
    كل قراءة وكتابة في التطبيق بتمر من Data.* هنا.
    التحويل على Postgres = املأ CFG.supabase وحوّل CFG.provider لـ 'supabase'.
    مفيش حاجة تانية في الملف بتتغير. */
-var CFG={provider:'supabase',supabase:{url:'https://blyaglhdijiqbjrnvrro.supabase.co',anonKey:'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJseWFnbGhkaWppcWJqcm52cnJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg3MTQyODEsImV4cCI6MjExNDI5MDI4MX0.ZLaq2hOFIn8kDjvG0dwt4T9ZRC0NBRgwXKJP9D6FcUA'}};
+var CFG={provider:'supabase',auth:'anonymous',supabase:{url:'https://blyaglhdijiqbjrnvrro.supabase.co',anonKey:'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJseWFnbGhkaWppcWJqcm52cnJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg3MTQyODEsImV4cCI6MjExNDI5MDI4MX0.ZLaq2hOFIn8kDjvG0dwt4T9ZRC0NBRgwXKJP9D6FcUA'}};
 
 var SEED={
   chalets:[
@@ -305,7 +305,9 @@ var LocalProvider={
     DB.owners.push(o);DB.chalets.push(c);saveLocal();return Promise.resolve({owner:o,chalet:c});},
   setOwnerStatus:function(id,st){DB.owners.forEach(function(o){if(o.id===id)o.status=st;});saveLocal();return Promise.resolve(st);},
   setChaletStatus:function(id,st){DB.chalets.forEach(function(c){if(c.id===id)c.status=st;});saveLocal();return Promise.resolve(st);},
-  claimAdmin:function(){if(DB.user){DB.user.role='admin';saveLocal();}return Promise.resolve(true);}
+  claimAdmin:function(){if(DB.user){DB.user.role='admin';saveLocal();}return Promise.resolve(true);},
+  sendOtp:function(){return Promise.reject(new Error('الإيميل مش متاح في النسخة المحلية'));},
+  verifyOtp:function(){return Promise.reject(new Error('الإيميل مش متاح في النسخة المحلية'));}
 };
 
 /* --- provider B: Postgres through Supabase REST (same tables as the schema) --- */
@@ -475,6 +477,16 @@ var SupabaseProvider={
   setChaletStatus:function(id,st){
     return sbFetch('rest/v1/chalets?id=eq.'+id,{method:'PATCH',body:{status:st}}).then(function(){return st;});
   },
+  sendOtp:function(email){
+    return sbFetch('auth/v1/otp',{method:'POST',body:{email:email,create_user:true}}).then(function(){return true;});
+  },
+  verifyOtp:function(email,token){
+    return sbFetch('auth/v1/verify',{method:'POST',body:{type:'email',token:token,email:email}}).then(function(r){
+      if(!r||!r.access_token)throw new Error('الكود مش صح أو انتهت صلاحيته');
+      SB.token=r.access_token;SB.uid=r.user&&r.user.id;
+      return true;
+    });
+  },
   claimAdmin:function(phone){
     return sbFetch('rest/v1/rpc/claim_admin',{method:'POST',body:{p_phone:phone}}).then(function(ok){
       if(ok===true){if(SB.user)SB.user.role='admin';sbSaveSession();}
@@ -503,7 +515,9 @@ var Data={
   registerOwner:function(p){return this._p().registerOwner(p);},
   setOwnerStatus:function(i,s){return this._p().setOwnerStatus(i,s);},
   setChaletStatus:function(i,s){return this._p().setChaletStatus(i,s);},
-  claimAdmin:function(ph){return this._p().claimAdmin(ph);}
+  claimAdmin:function(ph){return this._p().claimAdmin(ph);},
+  sendOtp:function(e){return this._p().sendOtp(e);},
+  verifyOtp:function(e,t){return this._p().verifyOtp(e,t);}
 };
 
 var DB=null;
@@ -632,7 +646,13 @@ function viewAccount(){
   return '<div class="wrap"><div class="crumbs"><a href="#/">الرئيسية</a> / دخول</div><div class="sec-head"><h2>دخول سريع</h2><span>اسم وموبايل، بدون كلمة سر</span></div>'
   +'<div class="panel"><div class="fld"><label>الاسم</label><input id="u-name" placeholder="اسمك"></div>'
   +'<div class="fld"><label>الموبايل</label><input id="u-phone" inputmode="tel" placeholder="01xxxxxxxxx" dir="ltr"></div>'
-  +'<button class="btn block" data-act="login" style="margin-top:12px">دخول</button></div></div>';
+  +'<button class="btn block" data-act="login" style="margin-top:12px">دخول سريع</button>'
+  +'<div style="border-top:1px solid var(--line);margin-top:14px;padding-top:12px"><b style="font-size:13px">أو دخول بالإيميل</b>'
+  +'<p class="note" style="margin:4px 0 8px">بالإيميل، حجوزاتك بتفضل معاك على أي جهاز.</p>'
+  +'<div class="fld"><label>الإيميل</label><input id="u-email" inputmode="email" placeholder="name@mail.com" dir="ltr"></div>'
+  +'<button class="btn ghost block" data-act="sendOtp">ابعت كود على الإيميل</button>'
+  +'<div class="fld" style="margin-top:8px"><label>الكود اللي وصلك</label><input id="u-code" inputmode="numeric" placeholder="6 أرقام" dir="ltr"></div>'
+  +'<button class="btn block" data-act="verifyOtp">تأكيد ودخول</button></div></div></div>';
 }
 function viewMy(){
   var u=me(); if(!u) return viewAccount();
@@ -834,6 +854,27 @@ document.addEventListener('click',function(e){
     if(!inp||!inp.value.trim()){alert('اكتب رقم مرجع التحويل');return;}
     var ref=inp.value.trim();
     Data.setBookingRef(id2,ref).then(function(){DB.bookings.forEach(function(b){if(b.id===id2){b.ref=ref;b.status='deposit_pending';}});route();}).catch(fail);return;}
+  if(a==='sendOtp'){
+    var em=(($('#u-email')||{}).value||'').trim();
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){alert('اكتب إيميل صحيح');return;}
+    ST.email=em;
+    Data.sendOtp(em).then(function(){alert('بعتنا كود على '+em+'. لو مفيش كود، جرّب بعد شوية — فيه حد أقصى للإيميلات في الساعة.');})
+      .catch(function(e){
+        var m=String(e&&e.message||e);
+        if(/429|rate|limit/i.test(m))alert('الحد الأقصى لإرسال الإيميلات اتعدّى دلوقتي. جرّب بعد شوية، أو ادخل بالموبايل.');
+        else alert('مقدرناش نبعت الكود: '+m.slice(0,120));
+      });return;}
+  if(a==='verifyOtp'){
+    var em2=ST.email||(($('#u-email')||{}).value||'').trim();
+    var code=(($('#u-code')||{}).value||'').replace(/\D/g,'');
+    var nm=(($('#u-name')||{}).value||'').trim(),ph2=(($('#u-phone')||{}).value||'').replace(/\D/g,'');
+    if(!em2){alert('ابعت الكود الأول');return;}
+    if(code.length<6){alert('اكتب الكود اللي وصلك');return;}
+    if(nm.length<2||!/^01\d{9}$/.test(ph2)){alert('كمّل الاسم والموبايل قبل التأكيد');return;}
+    Data.verifyOtp(em2,code).then(function(){
+      return Data.signIn({name:nm,phone:ph2,role:'guest'});
+    }).then(function(u){DB.user=u;alert('اتأكد الإيميل ودخلت');location.hash='#/my';route();})
+      .catch(function(e){var m=String(e&&e.message||e);alert(/429|rate|limit/i.test(m)?'محاولات كتير، استنى شوية وجرّب تاني':'الكود مش صح أو انتهت صلاحيته');});return;}
   if(a==='claimAdmin'){
     var cph=(me()&&me().phone)||'';
     Data.claimAdmin(cph).then(function(ok){
