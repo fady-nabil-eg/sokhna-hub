@@ -3,14 +3,27 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>سوخنة هَب · احجز وأنت مطمّن</title>
-<meta name="description" content="سوخنة هَب — وسيط موثوق لشاليهات العين السخنة. وحدات اتزارت، أسعار داخل نطاق معتمد، وتواصل منظم.">
+<title>Sokhna Hub · احجز وأنت مطمّن</title>
+<meta name="description" content="Sokhna Hub — وسيط موثوق لشاليهات العين السخنة. وحدات اتزارت، أسعار داخل نطاق معتمد، وتواصل منظم.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Sokhna Hub">
+<meta property="og:title" content="Sokhna Hub · احجز وأنت مطمّن">
+<meta property="og:description" content="وسيط موثوق لشاليهات العين السخنة. وحدات اتزارت، أسعار داخل نطاق معتمد، وتواصل منظم.">
+<meta property="og:image" content="https://fady-nabil-eg.github.io/sokhna-hub/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Sokhna Hub">
+<meta name="twitter:image" content="https://fady-nabil-eg.github.io/sokhna-hub/assets/og.png">
 <meta name="theme-color" content="#0A2342">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Kufi+Arabic:wght@400;500;700;800&family=Noto+Naskh+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230A2342'/%3E%3Ccircle cx='44' cy='20' r='6' fill='%23C9A227'/%3E%3Cpath d='M6 40h52v8a5 5 0 0 1-5 5H11a5 5 0 0 1-5-5z' fill='%2317A2A2'/%3E%3Cpath d='M8 40l14-13 11 10 7-7 10 10z' fill='%23F7F3EC'/%3E%3C/svg%3E">
+<link rel="icon" href="assets/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="assets/favicon-16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
 <style>
 :root{
   --navy:#0A2342; --navy-2:#123A5E; --turq:#17A2A2; --turq-2:#0E7C7C;
@@ -26,12 +39,15 @@ img{max-width:100%;display:block}
 a{color:inherit;text-decoration:none}
 button{font:inherit;cursor:pointer}
 .wrap{max-width:1080px;margin:0 auto;padding:0 18px}
+.auth-lockup{width:180px;height:auto;margin:6px auto 4px;display:block}
 .serif{font-family:"Noto Naskh Arabic","Noto Kufi Arabic",serif}
 
 /* header */
 header.top{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.94);backdrop-filter:saturate(1.4) blur(10px);border-bottom:1px solid var(--line)}
 .top .wrap{display:flex;align-items:center;justify-content:space-between;height:64px;gap:12px}
 .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;letter-spacing:0;color:var(--navy)}
+.brand-badge{width:34px;height:34px;border-radius:50%;display:block;flex:0 0 auto}
+.brand-name{font-family:"Segoe UI",system-ui,-apple-system,Arial,sans-serif;font-weight:700;letter-spacing:-.2px}
 .brand .mark{width:30px;height:30px;border-radius:10px;background:linear-gradient(150deg,var(--navy),var(--turq-2));display:grid;place-items:center}
 .brand .mark span{width:10px;height:10px;border-radius:50%;background:var(--gold)}
 .brand small{display:block;font-size:12px;line-height:1.35;font-weight:400;color:var(--muted);letter-spacing:normal}
@@ -40,6 +56,8 @@ nav.links a:hover{color:var(--turq-2)}
 @media(max-width:640px){nav.links{display:none}}
 
 /* hero */
+.hero-lockup{width:232px;max-width:58%;height:auto;margin:0 0 16px;filter:drop-shadow(0 12px 26px rgba(0,0,0,.3))}
+@media(max-width:640px){.hero-lockup{width:164px;margin-bottom:10px}}
 .hero{position:relative;background:linear-gradient(165deg,#0A2342 0%,#123A5E 52%,#0E7C7C 100%);color:#fff;overflow:hidden}
 .hero .inner{padding:38px 0 30px;position:relative;z-index:2}
 .hero h1{font-family:"Noto Naskh Arabic",serif;font-size:34px;line-height:1.35;margin:0 0 10px;font-weight:700}
@@ -192,7 +210,7 @@ footer .fine{border-top:1px solid rgba(255,255,255,.14);margin-top:22px;padding-
 <body>
 <header class="top">
   <div class="wrap">
-    <a class="brand" href="#/"><span class="mark"><span></span></span><span>سوخنة هَب<small>احجز وأنت مطمّن</small></span></a>
+    <a class="brand" href="#/"><img class="brand-badge" src="assets/logo-badge.png" alt="Sokhna Hub" width="34" height="34"><span class="brand-name">Sokhna Hub<small>احجز وأنت مطمّن</small></span></a>
     <nav class="links">
       <a href="#/search">الشاليهات</a>
       <a href="#/how">إزاي بنشتغل</a>
@@ -207,7 +225,7 @@ footer .fine{border-top:1px solid rgba(255,255,255,.14);margin-top:22px;padding-
   <div class="wrap">
     <div class="cols">
       <div>
-        <h4>سوخنة هَب</h4>
+        <h4>Sokhna Hub</h4>
         <p style="margin:0;color:#A9C0CE;line-height:1.8">وسيط بين الضيف وصاحب الشالية في العين السخنة. بنزور الوحدة، بنراجع السعر، وبنخلي الكلام يحصل جوه المنصة.</p>
       </div>
       <div>
@@ -220,10 +238,10 @@ footer .fine{border-top:1px solid rgba(255,255,255,.14);margin-top:22px;padding-
         <h4>ملاحظات</h4>
         <div>كل الوحدات المعروضة الآن بيانات عيّنة</div>
         <div>الدفع بيتم بين الضيف وصاحب الشالية</div>
-        <div>سوخنة هَب مش بتستلم ولا بتحتفظ بفلوس</div>
+        <div>Sokhna Hub مش بتستلم ولا بتحتفظ بفلوس</div>
       </div>
     </div>
-    <div class="fine">© 2026 سوخنة هَب · العين السخنة، السويس · الموقع ده نسخة تطوير، والبيانات المعروضة عيّنة.</div>
+    <div class="fine">© 2026 Sokhna Hub · العين السخنة، السويس · الموقع ده نسخة تطوير، والبيانات المعروضة عيّنة.</div>
   </div>
 </footer>
 <script>
@@ -596,10 +614,10 @@ function card(c){
 }
 function viewHome(){
   var l=published();
-  return '<section class="hero"><div class="wrap"><div class="inner">'
+  return '<section class="hero"><div class="wrap"><div class="inner"><img class="hero-lockup" src="assets/logo-lockup.png" alt="Sokhna Hub" width="232" height="187">'
   +'<span class="eyebrow"><i></i> وسيط موثوق في العين السخنة</span>'
   +'<h1>مش بتأجّر شالية.<br>انت بتشتري طمأنينة.</h1>'
-  +'<p class="lead">سوخنة هَب بتوصل الضيف بصاحب الشالية بعد زيارة ميدانية وسعر داخل نطاق معتمد، والكلام والحجز بيسيبوا سجل واضح.</p>'
+  +'<p class="lead">Sokhna Hub بتوصل الضيف بصاحب الشالية بعد زيارة ميدانية وسعر داخل نطاق معتمد، والكلام والحجز بيسيبوا سجل واضح.</p>'
   +'<div class="searchbar"><div class="fld"><label>القرية</label><select id="f-village"><option value="">كل القرى</option>'+VILLAGES.map(function(v){return '<option>'+esc(v)+'</option>';}).join('')+'</select></div>'
   +'<div class="fld"><label>عدد الضيوف</label><select id="f-guests"><option value="">أي عدد</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></div>'
   +'<div class="fld"><label>أقصى سعر</label><select id="f-price"><option value="">بدون حد</option><option value="1500">1500</option><option value="2000">2000</option><option value="2500">2500</option></select></div>'
@@ -663,7 +681,7 @@ function viewChalet(id){
   +'<div class="kv"><span>الأسبوع</span><b>'+money(c.weekly)+'</b></div><div class="kv"><span>أقل إقامة</span><b>'+c.minStay+' ليالي</b></div>'
   +'<div class="kv"><span>سقف القرية</span><b>'+(k?money(k):'—')+'</b></div>'
   +(o?'<div class="warnbox" style="margin-top:10px">السعر أعلى من سقف القرية، فالوحدة مش منشورة.</div>':'<div class="badge-line">داخل النطاق المعتمد</div>')
-  +'<p class="note">الدفع بين الضيف وصاحب الشالية. سوخنة هَب مش بتستلم ولا بتحتفظ بفلوس.</p></div></div></div></div>';
+  +'<p class="note">الدفع بين الضيف وصاحب الشالية. Sokhna Hub مش بتستلم ولا بتحتفظ بفلوس.</p></div></div></div></div>';
   return h;
 }
 function bookingForm(c){
@@ -693,7 +711,7 @@ function viewAccount(){
   +(Data.provider()==='local'?'<button class="btn ghost block" style="margin-top:8px" data-act="switchRole">تبديل الدور (نسخة تجريبية)</button>':'')
   +'<button class="btn danger block" style="margin-top:8px;border:1.5px solid #E8CFC7;color:#A8452C;background:#fff" data-act="logout">خروج</button></div>'
   +'<p class="note">الدخول الحالي محفوظ على الجهاز ده. النسخة النهائية هتستخدم تسجيل خفيف مرتبط بقاعدة البيانات.</p></div>';
-  return '<div class="wrap"><div class="crumbs"><a href="#/">الرئيسية</a> / دخول</div><div class="sec-head"><h2>دخول سريع</h2><span>اسم وموبايل، بدون كلمة سر</span></div>'
+  return '<div class="wrap"><div class="crumbs"><a href="#/">الرئيسية</a> / دخول</div><img class="auth-lockup" src="assets/logo-lockup.png" alt="Sokhna Hub" width="180" height="145"><div class="sec-head"><h2>دخول سريع</h2><span>اسم وموبايل، بدون كلمة سر</span></div>'
   +'<div class="panel"><div class="fld"><label>الاسم</label><input id="u-name" placeholder="اسمك"></div>'
   +'<div class="fld"><label>الموبايل</label><input id="u-phone" inputmode="tel" placeholder="01xxxxxxxxx" dir="ltr"></div>'
   +'<button class="btn block" data-act="login" style="margin-top:12px">دخول سريع</button>'
@@ -840,7 +858,7 @@ function viewProfile(id){
       +'<div class="kpi"><b>'+stays+'</b><span>إقامات مكتملة</span></div>'
       +'<div class="kpi"><b>'+(t.review_count||0)+'</b><span>مراجعات</span></div>'
       +'</div>'
-      +'<p class="note" style="margin-top:10px">ده سجل التعامل جوه سوخنة هَب. الأرقام بتتفتح للحجز المؤكد بس.</p></div>';
+      +'<p class="note" style="margin-top:10px">ده سجل التعامل جوه Sokhna Hub. الأرقام بتتفتح للحجز المؤكد بس.</p></div>';
     out+='<div class="panel" style="margin-top:14px"><h2>المراجعات</h2>';
     var rs=t.reviews||[];
     if(!rs.length)out+='<p class="note">مفيش مراجعات لسه.</p>';
