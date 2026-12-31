@@ -130,6 +130,8 @@ section.blk{margin:34px 0}
 .bubble{background:#F1F4F7;border-radius:12px;padding:8px 11px;font-size:13.5px;line-height:1.65;color:#1f2b36;white-space:pre-wrap;word-break:break-word}
 .msg.mine .bubble{background:#0E7C7C;color:#fff}
 .msg .flag{font-size:10.5px;color:#A8452C;margin-top:3px}
+.stars{color:#B07A16;letter-spacing:1px;font-size:14px}
+.rate{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .amen{display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px;color:#33475a}
 .amen div{display:flex;align-items:center;gap:7px}
 .amen i{width:6px;height:6px;border-radius:50%;background:var(--turq);flex:0 0 auto}
@@ -159,6 +161,10 @@ section.blk{margin:34px 0}
 
 /* footer */
 footer{background:var(--navy);color:#C9D8E2;margin-top:48px;padding:34px 0 26px;font-size:13px}
+/* bottom tab bar: phone only, and the page keeps clear of it */
+#bar{position:fixed;inset-inline:0;bottom:0;z-index:60;background:#fff;border-top:1px solid #E7E1D6;display:flex;justify-content:space-around;padding:8px 0 calc(8px + env(safe-area-inset-bottom));font-size:11.5px}
+body{padding-bottom:calc(56px + env(safe-area-inset-bottom))}
+@media(min-width:760px){#bar{display:none}body{padding-bottom:0}}
 footer .cols{display:grid;grid-template-columns:1fr;gap:20px}
 @media(min-width:700px){footer .cols{grid-template-columns:1.4fr 1fr 1fr}}
 footer h4{color:#fff;font-size:13px;margin:0 0 8px;letter-spacing:.3px}
@@ -181,7 +187,7 @@ footer .fine{border-top:1px solid rgba(255,255,255,.14);margin-top:22px;padding-
   </div>
 </header>
 <main id="app"></main>
-<div id="bar" style="position:fixed;inset-inline:0;bottom:0;z-index:60;background:#fff;border-top:1px solid #E7E1D6;display:flex;justify-content:space-around;padding:8px 0 calc(8px + env(safe-area-inset-bottom));font-size:11.5px"></div>
+<div id="bar"></div>
 <footer>
   <div class="wrap">
     <div class="cols">
@@ -245,13 +251,13 @@ var SEED={
    {id:'sh-07',code:'SH-007',name:'شاليه بورتو — سعر مرفوض',village:'بورتو السخنة',area:'المرحلة الثانية',bedrooms:2,baths:2,capacity:4,view:'بحر',price:3200,weekly:20000,minStay:2,owner:'01000000007',status:'published',sample:true,photos:3}
   ],
   ceilings:{'بورتو السخنة':2200,'مارينا وادي دجلة':2800,'ستيلا دي ماري':1700,'ليلاند':2000,'بلو باي':2400,'بيت الوطن':1900},
-  inspections:[], bookings:[], messages:[], user:null, seq:1
+  inspections:[], bookings:[], messages:[], reviews:[], user:null, seq:1
 };
 
 var KEY='sokhnaHub.v4';
 function seedCopy(){return JSON.parse(JSON.stringify(SEED));}
 function loadLocal(){
-  try{var r=localStorage.getItem(KEY);if(!r)return seedCopy();var d=JSON.parse(r);if(!d||!d.chalets)return seedCopy();d.messages=d.messages||[];return d;}catch(e){return seedCopy();}
+  try{var r=localStorage.getItem(KEY);if(!r)return seedCopy();var d=JSON.parse(r);if(!d||!d.chalets)return seedCopy();d.messages=d.messages||[];d.reviews=d.reviews||[];return d;}catch(e){return seedCopy();}
 }
 function saveLocal(){try{localStorage.setItem(KEY,JSON.stringify(DB));}catch(e){alert('مساحة المتجر امتلت');}}
 function fail(e){alert('مش قادر أحفظ التغيير: '+(e&&e.message?e.message:e));}
@@ -283,7 +289,12 @@ var LocalProvider={
   sendMessage:function(bid,body){
     var c=stripContacts(body),u=me();
     var m={id:'m'+(DB.seq++),booking:bid,from:u?u.phone:'',name:u?u.name:'',body:c.body,redacted:c.redacted,created:new Date().toISOString()};
-    DB.messages.push(m);saveLocal();return Promise.resolve(m);}
+    DB.messages.push(m);saveLocal();return Promise.resolve(m);},
+  listReviews:function(){return Promise.resolve(DB.reviews.slice().sort(function(a,b){return a.created<b.created?1:-1;}));},
+  addReview:function(p){
+    var u=me(),b=chalet(p.chalet)||null;
+    var r={id:'r'+(DB.seq++),booking:p.booking,chalet:p.chalet,about:p.about,author:u?u.phone:'',name:p.about==='guest'?(u?u.name:''):(u?u.name:''),rating:p.rating,body:p.body||'',created:new Date().toISOString()};
+    DB.reviews.push(r);saveLocal();return Promise.resolve(r);}
 };
 
 /* --- provider B: Postgres through Supabase REST (same tables as the schema) --- */
@@ -394,6 +405,17 @@ var SupabaseProvider={
       var r=(rows&&rows[0])||{};
       return {id:r.id||('m'+Date.now()),booking:bid,from:r.sender_id||SB.uid,body:r.body||body,redacted:!!r.redacted,created:r.created_at||new Date().toISOString()};
     });
+  },
+  listReviews:function(){
+    return sbFetch('rest/v1/reviews?select=*&order=created_at.desc').then(function(rows){
+      return (rows||[]).map(function(r){return {id:r.id,booking:r.booking_id,chalet:r.chalet_id,about:r.about,author:r.author_id,name:'',rating:r.rating,body:r.body||'',created:r.created_at};});
+    });
+  },
+  addReview:function(p){
+    return sbFetch('rest/v1/reviews',{method:'POST',body:{booking_id:p.booking,author_id:SB.uid,about:p.about,rating:p.rating,body:p.body||''}}).then(function(rows){
+      var r=(rows&&rows[0])||{};
+      return {id:r.id||('r'+Date.now()),booking:p.booking,chalet:r.chalet_id||p.chalet,about:p.about,author:SB.uid,name:(SB.user&&SB.user.name)||'',rating:p.rating,body:p.body||'',created:r.created_at||new Date().toISOString()};
+    });
   }
 };
 
@@ -411,7 +433,9 @@ var Data={
   addInspection:function(p){return this._p().addInspection(p);},
   setCeiling:function(v,a){return this._p().setCeiling(v,a);},
   listMessages:function(b){return this._p().listMessages(b);},
-  sendMessage:function(b,t){return this._p().sendMessage(b,t);}
+  sendMessage:function(b,t){return this._p().sendMessage(b,t);},
+  listReviews:function(){return this._p().listReviews();},
+  addReview:function(p){return this._p().addReview(p);}
 };
 
 var DB=null;
@@ -436,7 +460,7 @@ function card(c){
   +(v?'<span class="tag" style="top:10px;inset-inline-start:auto;inset-inline-end:10px;background:rgba(29,122,76,.95);color:#fff">اتزارت '+lastVisit(c)+'</span>':'')
   +'</div><div class="body"><h3>'+esc(c.name)+'</h3>'
   +'<div class="meta"><span>'+esc(c.village)+'</span><span>'+c.bedrooms+' غرف</span><span>لحد '+c.capacity+' ضيوف</span></div>'
-  +'<div class="row"><div class="price">'+money(c.price)+' <small>جنيه / ليلة</small></div><span class="btn sm ghost">التفاصيل</span></div></div></a>';
+  +'<div class="row"><div class="price">'+money(c.price)+' <small>جنيه / ليلة</small></div>'+(function(){var rs=chaletReviews(c.id);if(!rs.length)return '<span class="btn sm ghost">التفاصيل</span>';var a=rs.reduce(function(x,r){return x+r.rating;},0)/rs.length;return '<span class="rate" style="font-size:12px"><span class="stars" dir="ltr">'+stars(a)+'</span><span class="note" dir="ltr">'+a.toFixed(1)+'</span></span>';})()+'</div></div></a>';
 }
 function viewHome(){
   var l=published();
@@ -466,6 +490,31 @@ function viewSearch(){
   h+=r.length?'<div class="grid">'+r.map(card).join('')+'</div>':'<div class="empty">مفيش نتائج. وسّع الفلتر.</div>';
   return h+'</div>';
 }
+function stars(n){var s='';for(var i=1;i<=5;i++)s+=(i<=Math.round(Number(n)||0)?'★':'☆');return s;}
+function chaletReviews(cid){return DB.reviews.filter(function(r){return r.chalet===cid&&r.about==='chalet';});}
+function canReview(c){var u=me();if(!u)return null;
+  var b=DB.bookings.filter(function(x){return x.chalet===c.id&&x.guest===u.phone&&['checked_in','completed'].indexOf(x.status)>=0
+    &&!DB.reviews.some(function(r){return r.booking===x.id&&r.about==='chalet';});});
+  return b.length?b[b.length-1]:null;}
+function reviewForm(b,about,label,btn){
+  return '<div class="fld" style="margin-top:10px"><label>'+label+'</label><select data-act="rating" data-booking="'+b.id+'"><option value="5">5 نجوم</option><option value="4">4 نجوم</option><option value="3">3 نجوم</option><option value="2">نجمتين</option><option value="1">نجمة</option></select></div>'
+  +'<div class="fld"><label>كلامك</label><input id="rev-body" placeholder="الوحدة زي الصور؟ النضافة؟ التعامل؟"></div>'
+  +'<button class="btn sm turq" data-act="addReview" data-booking="'+b.id+'" data-about="'+about+'" data-chalet="'+b.chalet+'">'+btn+'</button>';
+}
+function reviewsBlock(c){
+  var rs=chaletReviews(c.id);
+  var avg=rs.length?rs.reduce(function(a,r){return a+r.rating;},0)/rs.length:0;
+  var h='<div class="panel" style="margin-top:14px"><h2>تقييمات الضيوف</h2>';
+  if(!rs.length)h+='<p class="note">مفيش تقييمات لسه. التقييم بيتفتح بعد إقامة مسجّلة.</p>';
+  else h+='<div class="kv"><span>المتوسط</span><b><span dir="ltr">'+avg.toFixed(1)+'</span> من 5 · <span dir="ltr">'+rs.length+'</span> تقييم</b></div>'
+    +'<div class="stars" dir="ltr" style="margin:2px 0 6px">'+stars(avg)+'</div>'
+    +rs.map(function(r){return '<div style="border-top:1px solid var(--line);padding:8px 0"><div class="rate"><b style="font-size:13px">'+esc(r.name||'ضيف')+'</b><span class="stars" dir="ltr">'+stars(r.rating)+'</span></div>'
+      +(r.body?'<div class="note" style="margin-top:2px">'+esc(r.body)+'</div>':'')
+      +'<div class="note" style="font-size:10.5px">'+fdate(String(r.created).slice(0,10))+'</div></div>';}).join('');
+  var b=canReview(c);
+  if(b)h+='<div style="border-top:1px solid var(--line);margin-top:6px;padding-top:8px"><b style="font-size:13px">قيّم إقامتك</b>'+reviewForm(b,'chalet','التقييم','انشر التقييم')+'</div>';
+  return h+'</div>';
+}
 function viewChalet(id){
   var c=chalet(id); if(!c) return '<div class="wrap"><div class="empty">مش موجود</div></div>';
   var v=verified(c),k=ceiling(c),o=over(c);
@@ -476,6 +525,7 @@ function viewChalet(id){
   +'<div class="facts"><div class="fact"><b>'+c.bedrooms+'</b><span>غرف</span></div><div class="fact"><b>'+c.baths+'</b><span>حمام</span></div><div class="fact"><b>'+c.capacity+'</b><span>ضيوف</span></div><div class="fact"><b>'+esc(c.view)+'</b><span>فيو</span></div></div>'
   +'<div class="panel" style="margin-top:16px"><h2>حالة التحقق</h2>'+(v?'<div class="badge-line">اتزارت في '+lastVisit(c)+'</div>':'<div class="badge-line gray">لم تُفتح بعد — مفيش زيارة مسجّلة</div>')
   +'<p class="note">الشارة دي مش بتتفتح يدوي. بتظهر بس لما الأدمن يسجل زيارة بتاريخ.</p></div>'
+  +reviewsBlock(c)
   +'<div class="panel" style="margin-top:14px"><h2>طلب حجز</h2>'+bookingForm(c)+'</div></div>'
   +'<div><div class="panel sticky-panel price-box"><div class="big">'+money(c.price)+' <small style="font-size:12px;color:var(--muted);font-weight:400">جنيه / ليلة</small></div>'
   +'<div class="kv"><span>الأسبوع</span><b>'+money(c.weekly)+'</b></div><div class="kv"><span>أقل إقامة</span><b>'+c.minStay+' ليالي</b></div>'
@@ -537,6 +587,10 @@ function viewOwner(){
     +(x.status==='request'?'<div style="display:flex;gap:8px;margin-top:10px"><button class="btn sm turq" data-act="approve" data-id="'+x.id+'">موافقة</button><button class="btn sm ghost" data-act="decline" data-id="'+x.id+'">رفض</button></div>':'')
     +(x.status==='deposit_pending'?'<p class="note">المبلغ اتسجل، مستني تأكيد الإدارة.</p>':'')
     +'<a class="btn sm ghost" style="margin-top:8px;display:inline-block" href="#/chat/'+x.id+'">محادثة</a>'
+    +(function(){var rev=DB.reviews.filter(function(r){return r.booking===x.id&&r.about==='guest';})[0];
+      if(rev)return '<div class="rate" style="margin-top:8px"><span class="note">تقييمك للضيف</span><span class="stars" dir="ltr">'+stars(rev.rating)+'</span></div>';
+      if(x.status==='completed')return '<div style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px"><b style="font-size:13px">قيّم الضيف</b>'+reviewForm(x,'guest','التقييم','احفظ التقييم')+'</div>';
+      return '';})()
     +'</div>';});
   return h+'</div>';
 }
@@ -643,6 +697,12 @@ document.addEventListener('click',function(e){
     if(!inp||!inp.value.trim()){alert('اكتب رقم مرجع التحويل');return;}
     var ref=inp.value.trim();
     Data.setBookingRef(id2,ref).then(function(){DB.bookings.forEach(function(b){if(b.id===id2){b.ref=ref;b.status='deposit_pending';}});route();}).catch(fail);return;}
+  if(a==='addReview'){
+    var rb=el.getAttribute('data-booking'),ra=el.getAttribute('data-about'),rc=el.getAttribute('data-chalet');
+    var rsel=document.querySelector('[data-act=rating][data-booking="'+rb+'"]');
+    var rating=rsel?Number(rsel.value):5, rbod=(($('#rev-body')||{}).value||'').trim();
+    Data.addReview({booking:rb,chalet:rc,about:ra,rating:rating,body:rbod}).then(function(r){
+      if(!DB.reviews.some(function(x){return x.id===r.id;}))DB.reviews.push(r);route();}).catch(fail);return;}
   if(a==='send'){
     var bid=el.getAttribute('data-id'),inp=$('#msg-body'),body=(inp&&inp.value||'').trim();
     if(!body){alert('اكتب رسالة الأول');return;}
