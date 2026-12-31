@@ -304,7 +304,8 @@ var LocalProvider={
       price:Number(p.price)||0,weekly:(Number(p.price)||0)*6,minStay:2,owner:u?u.phone:'',status:'draft',sample:false,photos:DB.chalets.length%4};
     DB.owners.push(o);DB.chalets.push(c);saveLocal();return Promise.resolve({owner:o,chalet:c});},
   setOwnerStatus:function(id,st){DB.owners.forEach(function(o){if(o.id===id)o.status=st;});saveLocal();return Promise.resolve(st);},
-  setChaletStatus:function(id,st){DB.chalets.forEach(function(c){if(c.id===id)c.status=st;});saveLocal();return Promise.resolve(st);}
+  setChaletStatus:function(id,st){DB.chalets.forEach(function(c){if(c.id===id)c.status=st;});saveLocal();return Promise.resolve(st);},
+  claimAdmin:function(){if(DB.user){DB.user.role='admin';saveLocal();}return Promise.resolve(true);}
 };
 
 /* --- provider B: Postgres through Supabase REST (same tables as the schema) --- */
@@ -473,6 +474,12 @@ var SupabaseProvider={
   },
   setChaletStatus:function(id,st){
     return sbFetch('rest/v1/chalets?id=eq.'+id,{method:'PATCH',body:{status:st}}).then(function(){return st;});
+  },
+  claimAdmin:function(phone){
+    return sbFetch('rest/v1/rpc/claim_admin',{method:'POST',body:{p_phone:phone}}).then(function(ok){
+      if(ok===true){if(SB.user)SB.user.role='admin';sbSaveSession();}
+      return ok===true;
+    });
   }
 };
 
@@ -495,7 +502,8 @@ var Data={
   addReview:function(p){return this._p().addReview(p);},
   registerOwner:function(p){return this._p().registerOwner(p);},
   setOwnerStatus:function(i,s){return this._p().setOwnerStatus(i,s);},
-  setChaletStatus:function(i,s){return this._p().setChaletStatus(i,s);}
+  setChaletStatus:function(i,s){return this._p().setChaletStatus(i,s);},
+  claimAdmin:function(ph){return this._p().claimAdmin(ph);}
 };
 
 var DB=null;
@@ -610,6 +618,13 @@ function viewAccount(){
   var u=me();
   if(u) return '<div class="wrap"><div class="crumbs"><a href="#/">الرئيسية</a> / حسابي</div><div class="sec-head"><h2>حسابي</h2></div>'
   +'<div class="panel"><div class="kv"><span>الاسم</span><b>'+esc(u.name)+'</b></div><div class="kv"><span>الموبايل</span><b dir="ltr">'+esc(u.phone)+'</b></div><div class="kv"><span>الدور</span><b>'+({guest:'ضيف',owner:'صاحب شالية',admin:'إدارة'})[u.role]+'</b></div>'
+  +(function(){
+      var ph=String(u.phone||'').replace(/\D/g,'');
+      var mine=(ph==='01273565770'||ph==='201273565770');
+      if(!mine||isAdmin())return '';
+      return '<button class="btn block" style="margin-top:12px" data-act="claimAdmin">تفعيل حساب الإدارة (مرة واحدة)</button>'
+        +'<p class="note">الزرار ده بيظهر لرقم صاحب المنصة بس، وبيشتغل مرة واحدة.</p>';
+    })()
   +'<a class="btn ghost block" style="margin-top:12px" href="#/register">صاحب شالية؟ سجّل وحدتك</a>'
   +(Data.provider()==='local'?'<button class="btn ghost block" style="margin-top:8px" data-act="switchRole">تبديل الدور (نسخة تجريبية)</button>':'')
   +'<button class="btn danger block" style="margin-top:8px;border:1.5px solid #E8CFC7;color:#A8452C;background:#fff" data-act="logout">خروج</button></div>'
@@ -819,6 +834,12 @@ document.addEventListener('click',function(e){
     if(!inp||!inp.value.trim()){alert('اكتب رقم مرجع التحويل');return;}
     var ref=inp.value.trim();
     Data.setBookingRef(id2,ref).then(function(){DB.bookings.forEach(function(b){if(b.id===id2){b.ref=ref;b.status='deposit_pending';}});route();}).catch(fail);return;}
+  if(a==='claimAdmin'){
+    var cph=(me()&&me().phone)||'';
+    Data.claimAdmin(cph).then(function(ok){
+      if(ok){alert('اتفعل حساب الإدارة');Data.load().then(function(db){DB=db;location.hash='#/admin';route();});}
+      else alert('مقدرناش نفعّل الإدارة. اتأكد إن الرقم صح وإن مفيش إدارة متسجلة قبل كده.');
+    }).catch(fail);return;}
   if(a==='registerOwner'){
     var on=($('#o-name')||{}).value||'',ou=($('#o-unit')||{}).value||'',ov=$('#o-village').value,
         op=Number(($('#o-price')||{}).value)||0,oc=Number(($('#o-cap')||{}).value)||4,ob=Number(($('#o-beds')||{}).value)||2;
