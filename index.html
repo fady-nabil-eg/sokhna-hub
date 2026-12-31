@@ -319,6 +319,22 @@ function sbFetch(p,opt){
       if(!r.ok)throw new Error(r.status+' '+(t||'').slice(0,200));
       return t?JSON.parse(t):null;});});
 }
+function sbUuid(){
+  if(window.crypto&&crypto.randomUUID)return crypto.randomUUID();
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,function(c){var r=Math.random()*16|0,v=c==='x'?r:(r&0x3|0x8);return v.toString(16);});
+}
+/* one write path for every insert: id made here, row read back by that id */
+function sbInsert(table,body){
+  var row=Object.assign({id:sbUuid()},body||{});
+  return sbFetch('rest/v1/'+table,{method:'POST',prefer:'return=representation',body:row})
+    .then(function(rows){
+      if(rows&&rows.length)return rows[0];
+      return sbFetch('rest/v1/'+table+'?id=eq.'+row.id+'&select=*').then(function(back){
+        if(back&&back.length)return back[0];
+        throw new Error('اتكتب السجل ومقدرناش نقراه تاني ('+table+')');
+      });
+    });
+}
 function mapChalet(r){
   return {id:r.id,code:r.code||'',name:r.name,village:r.village,area:r.area||'',bedrooms:r.bedrooms||0,baths:r.baths||0,
     capacity:r.capacity,view:r.view||'',price:r.price,weekly:r.weekly||0,minStay:r.min_stay||1,
@@ -381,10 +397,9 @@ var SupabaseProvider={
     return Promise.resolve(SB.user);
   },
   createBooking:function(p){
-    return sbFetch('rest/v1/bookings',{method:'POST',body:{chalet_id:p.chalet,guest_id:SB.uid,owner_id:p.ownerId||null,
+    return sbInsert('bookings',{chalet_id:p.chalet,guest_id:SB.uid,owner_id:p.ownerId||null,
       check_in:p.from,check_out:p.to,nights:p.nights,guests:p.guests||1,total:p.total,deposit:p.deposit,
-      status:'request',guest_name:p.name,guest_phone:p.phone}}).then(function(rows){
-      return mapBooking(rows[0]);});
+      status:'request',guest_name:p.name,guest_phone:p.phone}).then(mapBooking);
   },
   setBookingStatus:function(id,s){
     return sbFetch('rest/v1/bookings?id=eq.'+id,{method:'PATCH',body:{status:s}}).then(function(){return s;});
@@ -398,8 +413,8 @@ var SupabaseProvider={
     }).then(function(){return ref;});
   },
   addInspection:function(p){
-    return sbFetch('rest/v1/inspections',{method:'POST',body:{chalet_id:p.chalet,inspector_id:SB.uid,visited_on:p.date,notes:p.notes||'',outcome:'passed'}})
-      .then(function(rows){return {id:(rows&&rows[0]&&rows[0].id)||('i'+Date.now()),chalet:p.chalet,date:p.date,notes:p.notes||'',by:p.by||''};});
+    return sbInsert('inspections',{chalet_id:p.chalet,inspector_id:SB.uid,visited_on:p.date,notes:p.notes||'',outcome:'passed'})
+      .then(function(r){return {id:r.id,chalet:p.chalet,date:p.date,notes:p.notes||'',by:p.by||''};});
   },
   setCeiling:function(v,amt){
     return sbFetch('rest/v1/price_ceilings?village=eq.'+encodeURIComponent(v)+'&season=eq.default',{method:'PATCH',body:{max_price:amt}})
@@ -414,9 +429,8 @@ var SupabaseProvider={
     });
   },
   sendMessage:function(bid,body){
-    return sbFetch('rest/v1/messages',{method:'POST',body:{booking_id:bid,sender_id:SB.uid,body:body}}).then(function(rows){
-      var r=(rows&&rows[0])||{};
-      return {id:r.id||('m'+Date.now()),booking:bid,from:r.sender_id||SB.uid,body:r.body||body,redacted:!!r.redacted,created:r.created_at||new Date().toISOString()};
+    return sbInsert('messages',{booking_id:bid,sender_id:SB.uid,body:body}).then(function(r){
+      return {id:r.id,booking:bid,from:r.sender_id||SB.uid,body:r.body||body,redacted:!!r.redacted,created:r.created_at||new Date().toISOString()};
     });
   },
   listReviews:function(){
@@ -425,9 +439,8 @@ var SupabaseProvider={
     });
   },
   addReview:function(p){
-    return sbFetch('rest/v1/reviews',{method:'POST',body:{booking_id:p.booking,author_id:SB.uid,about:p.about,rating:p.rating,body:p.body||''}}).then(function(rows){
-      var r=(rows&&rows[0])||{};
-      return {id:r.id||('r'+Date.now()),booking:p.booking,chalet:r.chalet_id||p.chalet,about:p.about,author:SB.uid,name:(SB.user&&SB.user.name)||'',rating:p.rating,body:p.body||'',created:r.created_at||new Date().toISOString()};
+    return sbInsert('reviews',{booking_id:p.booking,author_id:SB.uid,about:p.about,rating:p.rating,body:p.body||''}).then(function(r){
+      return {id:r.id,booking:p.booking,chalet:r.chalet_id||p.chalet,about:p.about,author:SB.uid,name:(SB.user&&SB.user.name)||'',rating:p.rating,body:p.body||'',created:r.created_at||new Date().toISOString()};
     });
   },
   registerOwner:function(p){
