@@ -105,7 +105,7 @@ section.blk{margin:34px 0}
 .gallery::-webkit-scrollbar{display:none}
 .gallery a{flex:0 0 86%;scroll-snap-align:center}
 .gallery img{width:100%;height:230px;object-fit:cover;border-radius:16px}
-@media(min-width:760px){.gallery{display:grid;grid-template-columns:2fr 1fr;grid-template-rows:1fr 1fr;height:400px;margin:0 0 18px;padding:0;overflow:visible}
+@media(min-width:760px){.gallery{display:grid;grid-template-columns:2fr 1fr;grid-template-rows:1fr 1fr;height:400px;margin:0 0 18px;padding:0;overflow:hidden;border-radius:16px}
  .gallery a{display:block;height:100%}
  .gallery a:first-child{grid-row:span 2}
  .gallery img{height:100%}}
@@ -136,6 +136,7 @@ section.blk{margin:34px 0}
 .amen div{display:flex;align-items:center;gap:7px}
 .amen i{width:6px;height:6px;border-radius:50%;background:var(--turq);flex:0 0 auto}
 .rules{font-size:13px;color:#33475a;padding-inline-start:18px;margin:6px 0}
+.p-head{background:#fff;position:relative;z-index:2;padding:10px 12px 8px;border-radius:14px;border:1px solid rgba(231,225,214,.85);margin-bottom:10px}
 .sticky-panel{position:sticky;top:80px}
 .price-box .big{font-size:26px;font-weight:700;color:var(--navy)}
 .badge-line{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ok);background:#F0F7F3;border:1px solid #D5E9DD;border-radius:11px;padding:8px 11px;margin:10px 0}
@@ -520,8 +521,8 @@ function viewChalet(id){
   var v=verified(c),k=ceiling(c),o=over(c);
   var h='<div class="wrap"><div class="crumbs"><a href="#/">الرئيسية</a> / <a href="#/search">الشاليهات</a> / '+esc(c.village)+'</div>'
   +'<div class="gallery">'+[0,1,2].map(function(i){return '<a><img src="'+scene(c.photos+i)+'" alt=""></a>';}).join('')+'</div>'
-  +'<div class="two-col"><div><h1 class="serif" style="font-size:26px;margin:0 0 6px;color:var(--navy)">'+esc(c.name)+'</h1>'
-  +'<div class="meta" style="color:var(--muted);font-size:13px;margin-bottom:10px">'+esc(c.village)+' · '+esc(c.area)+' · كود <span dir="ltr">'+esc(c.code)+'</span></div>'
+  +'<div class="two-col"><div><div class="p-head"><h1 class="serif" style="font-size:26px;margin:0 0 6px;color:var(--navy)">'+esc(c.name)+'</h1>'
+  +'<div class="meta" style="color:var(--muted);font-size:13px;margin:0">'+esc(c.village)+' · '+esc(c.area)+' · كود <span dir="ltr">'+esc(c.code)+'</span></div></div>'
   +'<div class="facts"><div class="fact"><b>'+c.bedrooms+'</b><span>غرف</span></div><div class="fact"><b>'+c.baths+'</b><span>حمام</span></div><div class="fact"><b>'+c.capacity+'</b><span>ضيوف</span></div><div class="fact"><b>'+esc(c.view)+'</b><span>فيو</span></div></div>'
   +'<div class="panel" style="margin-top:16px"><h2>حالة التحقق</h2>'+(v?'<div class="badge-line">اتزارت في '+lastVisit(c)+'</div>':'<div class="badge-line gray">لم تُفتح بعد — مفيش زيارة مسجّلة</div>')
   +'<p class="note">الشارة دي مش بتتفتح يدوي. بتظهر بس لما الأدمن يسجل زيارة بتاريخ.</p></div>'
