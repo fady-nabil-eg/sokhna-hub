@@ -123,6 +123,12 @@ section.blk{margin:34px 0}
 .kpi{background:#FBF9F4;border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-height:78px;display:flex;flex-direction:column;justify-content:center}
 .kpi b{display:block;font-size:clamp(24px,7vw,32px);line-height:1;font-weight:800;color:var(--navy);letter-spacing:-.5px;font-variant-numeric:tabular-nums}
 .kpi span{display:block;margin-top:7px;font-size:12px;color:var(--muted);line-height:1.3}
+.chat{display:flex;flex-direction:column;gap:8px;max-height:46vh;overflow:auto;padding:2px 0}
+.msg{display:flex;flex-direction:column;align-items:flex-start;max-width:88%}
+.msg.mine{align-self:flex-end;align-items:flex-end}
+.bubble{background:#F1F4F7;border-radius:12px;padding:8px 11px;font-size:13.5px;line-height:1.65;color:#1f2b36;white-space:pre-wrap;word-break:break-word}
+.msg.mine .bubble{background:#0E7C7C;color:#fff}
+.msg .flag{font-size:10.5px;color:#A8452C;margin-top:3px}
 .amen{display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px;color:#33475a}
 .amen div{display:flex;align-items:center;gap:7px}
 .amen i{width:6px;height:6px;border-radius:50%;background:var(--turq);flex:0 0 auto}
@@ -238,16 +244,24 @@ var SEED={
    {id:'sh-07',code:'SH-007',name:'شاليه بورتو — سعر مرفوض',village:'بورتو السخنة',area:'المرحلة الثانية',bedrooms:2,baths:2,capacity:4,view:'بحر',price:3200,weekly:20000,minStay:2,owner:'01000000007',status:'published',sample:true,photos:3}
   ],
   ceilings:{'بورتو السخنة':2200,'مارينا وادي دجلة':2800,'ستيلا دي ماري':1700,'ليلاند':2000,'بلو باي':2400,'بيت الوطن':1900},
-  inspections:[], bookings:[], user:null, seq:1
+  inspections:[], bookings:[], messages:[], user:null, seq:1
 };
 
 var KEY='sokhnaHub.v4';
 function seedCopy(){return JSON.parse(JSON.stringify(SEED));}
 function loadLocal(){
-  try{var r=localStorage.getItem(KEY);if(!r)return seedCopy();var d=JSON.parse(r);return d&&d.chalets?d:seedCopy();}catch(e){return seedCopy();}
+  try{var r=localStorage.getItem(KEY);if(!r)return seedCopy();var d=JSON.parse(r);if(!d||!d.chalets)return seedCopy();d.messages=d.messages||[];return d;}catch(e){return seedCopy();}
 }
 function saveLocal(){try{localStorage.setItem(KEY,JSON.stringify(DB));}catch(e){alert('مساحة المتجر امتلت');}}
 function fail(e){alert('مش قادر أحفظ التغيير: '+(e&&e.message?e.message:e));}
+/* نفس فلتر قاعدة البيانات، مطبّق هنا كمان عشان الجهاز يطابق السيرفر */
+function stripContacts(t){
+  var before=t;
+  t=t.replace(/(\+?\d[\d\s\-\.\(\)]{6,}\d)/g,'[رقم محذوف]');
+  t=t.replace(/[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}/g,'[بريد محذوف]');
+  t=t.replace(/(واتس|واتساب|تلجرام|تليجرام|انستاباي|إنستاباي)\s*[:：]?\s*\S+/gi,'[تواصل خارجي محذوف]');
+  return {body:t,redacted:t!==before};
+}
 
 /* --- provider A: the device store (default, works offline) --- */
 var LocalProvider={
@@ -263,7 +277,12 @@ var LocalProvider={
   setBookingStatus:function(id,s){DB.bookings.forEach(function(b){if(b.id===id)b.status=s;});saveLocal();return Promise.resolve(s);},
   setBookingRef:function(id,ref){DB.bookings.forEach(function(b){if(b.id===id){b.ref=ref;b.status='deposit_pending';}});saveLocal();return Promise.resolve(ref);},
   addInspection:function(p){var i={id:'i'+(DB.seq++),chalet:p.chalet,date:p.date,notes:p.notes||'',by:p.by||''};DB.inspections.push(i);saveLocal();return Promise.resolve(i);},
-  setCeiling:function(v,amt){DB.ceilings[v]=amt;saveLocal();return Promise.resolve(amt);}
+  setCeiling:function(v,amt){DB.ceilings[v]=amt;saveLocal();return Promise.resolve(amt);},
+  listMessages:function(bid){return Promise.resolve(DB.messages.filter(function(m){return m.booking===bid;}).sort(function(a,b){return a.created<b.created?-1:1;}));},
+  sendMessage:function(bid,body){
+    var c=stripContacts(body),u=me();
+    var m={id:'m'+(DB.seq++),booking:bid,from:u?u.phone:'',name:u?u.name:'',body:c.body,redacted:c.redacted,created:new Date().toISOString()};
+    DB.messages.push(m);saveLocal();return Promise.resolve(m);}
 };
 
 /* --- provider B: Postgres through Supabase REST (same tables as the schema) --- */
@@ -363,6 +382,17 @@ var SupabaseProvider={
         if(rows&&rows.length)return amt;
         return sbFetch('rest/v1/price_ceilings',{method:'POST',body:{village:v,season:'default',max_price:amt}}).then(function(){return amt;});
       });
+  },
+  listMessages:function(bid){
+    return sbFetch('rest/v1/messages?booking_id=eq.'+bid+'&select=*&order=created_at.asc').then(function(rows){
+      return (rows||[]).map(function(r){return {id:r.id,booking:r.booking_id,from:r.sender_id,body:r.body,redacted:r.redacted,created:r.created_at};});
+    });
+  },
+  sendMessage:function(bid,body){
+    return sbFetch('rest/v1/messages',{method:'POST',body:{booking_id:bid,sender_id:SB.uid,body:body}}).then(function(rows){
+      var r=(rows&&rows[0])||{};
+      return {id:r.id||('m'+Date.now()),booking:bid,from:r.sender_id||SB.uid,body:r.body||body,redacted:!!r.redacted,created:r.created_at||new Date().toISOString()};
+    });
   }
 };
 
@@ -378,7 +408,9 @@ var Data={
   setBookingStatus:function(i,s){return this._p().setBookingStatus(i,s);},
   setBookingRef:function(i,r){return this._p().setBookingRef(i,r);},
   addInspection:function(p){return this._p().addInspection(p);},
-  setCeiling:function(v,a){return this._p().setCeiling(v,a);}
+  setCeiling:function(v,a){return this._p().setCeiling(v,a);},
+  listMessages:function(b){return this._p().listMessages(b);},
+  sendMessage:function(b,t){return this._p().sendMessage(b,t);}
 };
 
 var DB=null;
@@ -486,6 +518,7 @@ function viewMy(){
     +'<div class="kv"><span>الإجمالي</span><b>'+money(x.total)+' جنيه</b></div>'
     +'<div class="kv"><span>العربون (30%)</span><b>'+money(x.deposit)+' جنيه</b></div>'
     +(x.ref?'<div class="kv"><span>مرجع التحويل</span><b dir="ltr">'+esc(x.ref)+'</b></div>':'')
+    +'<a class="btn sm ghost" style="margin-top:8px;display:inline-block" href="#/chat/'+x.id+'">محادثة</a>'
     +(x.status==='approved'?'<div class="fld" style="margin-top:8px"><label>مرجع تحويل العربون (إنستاباي)</label><input data-act="ref" data-id="'+x.id+'" placeholder="رقم العملية" dir="ltr"></div><button class="btn sm turq" data-act="sendref" data-id="'+x.id+'">تم التحويل</button>':'')
     +'</div>';});
   return h+'</div>';
@@ -497,13 +530,40 @@ function viewOwner(){
   if(!b.length)h+='<div class="empty">مفيش طلبات لسه.</div>';
   b.forEach(function(x){var c=chalet(x.chalet);
     h+='<div class="panel" style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>'+esc(c?c.name:'—')+'</b>'+chip(x.status)+'</div>'
-    +'<div class="kv"><span>الضيف</span><b>'+esc(x.name)+' · <span dir="ltr">'+esc(x.phone)+'</span></b></div>'
+    +'<div class="kv"><span>الضيف</span><b>'+esc(x.name)+' · <span dir="ltr">'+(contactOpen(x)?esc(x.phone):'•••• ••• '+String(x.phone||'').slice(-3))+'</span></b></div>'
     +'<div class="kv"><span>التواريخ</span><b>'+fdate(x.from)+' ← '+fdate(x.to)+' ('+x.nights+' ليالي)</b></div>'
     +'<div class="kv"><span>الإجمالي / العربون</span><b>'+money(x.total)+' / '+money(x.deposit)+'</b></div>'
     +(x.status==='request'?'<div style="display:flex;gap:8px;margin-top:10px"><button class="btn sm turq" data-act="approve" data-id="'+x.id+'">موافقة</button><button class="btn sm ghost" data-act="decline" data-id="'+x.id+'">رفض</button></div>':'')
     +(x.status==='deposit_pending'?'<p class="note">المبلغ اتسجل، مستني تأكيد الإدارة.</p>':'')
+    +'<a class="btn sm ghost" style="margin-top:8px;display:inline-block" href="#/chat/'+x.id+'">محادثة</a>'
     +'</div>';});
   return h+'</div>';
+}
+function canChat(b){var u=me();if(!u)return false;return isAdmin()||isOwner()||b.guest===u.phone;}
+function contactOpen(b){return ['confirmed','checked_in','completed'].indexOf(b.status)>=0;}
+function viewChat(id){
+  var u=me(); if(!u) return viewAccount();
+  var b=null; DB.bookings.forEach(function(x){if(x.id===id)b=x;});
+  if(!b) return '<div class="wrap"><div class="empty">الحجز مش موجود.</div></div>';
+  if(!canChat(b)) return '<div class="wrap"><div class="empty">المحادثة دي بين الضيف وصاحب الشالية بس.</div></div>';
+  var c=chalet(b.chalet),mine=b.guest===u.phone,op=contactOpen(b);
+  var msgs=DB.messages.filter(function(m){return m.booking===b.id;}).sort(function(x,y){return x.created<y.created?-1:1;});
+  var otherPhone=mine?((c&&c.owner)||''):b.phone;
+  var h='<div class="wrap"><div class="crumbs"><a href="'+(mine?'#/my':'#/owner')+'">'+(mine?'حجوزاتي':'طلبات الملاك')+'</a> / محادثة</div>'
+  +'<div class="sec-head"><h2>'+esc(c?c.name:'محادثة')+'</h2>'+chip(b.status)+'</div>'
+  +'<div class="panel"><p class="note" style="margin:0 0 10px">الكلام هنا مسجّل. الأرقام والإيميلات وروابط التواصل بتتحذف تلقائيًا قبل ما الرسالة توصل.</p>'
+  +'<div class="chat" id="chat-log">'+(msgs.length?msgs.map(function(m){
+      var own=(m.from===u.phone)||(typeof SB!=='undefined'&&SB.uid&&m.from===SB.uid);
+      return '<div class="msg'+(own?' mine':'')+'"><div class="bubble">'+esc(m.body)+'</div>'+(m.redacted?'<div class="flag">اتحذف منها بيانات تواصل</div>':'')+'</div>';}).join('')
+    :'<p class="note">مفيش رسائل لسه.</p>')
+  +'</div>'
+  +'<div class="fld" style="margin-top:10px"><label>رسالة</label><input id="msg-body" placeholder="اكتب رسالتك"></div>'
+  +'<button class="btn block" data-act="send" data-id="'+b.id+'">إرسال</button></div>'
+  +'<div class="panel" style="margin-top:14px"><h2>بيانات التواصل</h2>'
+  +(op?'<div class="kv"><span>'+(mine?'صاحب الشالية':'الضيف')+'</span><b dir="ltr">'+esc(otherPhone||'—')+'</b></div><p class="note">الحجز مؤكد، فالتواصل المباشر متاح.</p>'
+      :'<p class="note">الأرقام بتتفتح بعد تأكيد العربون. لحد ساعتها الكلام كله جوه المنصة.</p>')
+  +'</div></div>';
+  return h;
 }
 function viewAdmin(){
   if(!isAdmin()) return '<div class="wrap"><div class="empty" style="margin-top:24px">اللوحة دي للإدارة. <a href="#/account">بدّل الدور</a> للتجربة.</div></div>';
@@ -551,6 +611,7 @@ function route(){
   else if(p[0]==='account')h=viewAccount();
   else if(p[0]==='my')h=viewMy();
   else if(p[0]==='owner')h=viewOwner();
+  else if(p[0]==='chat'&&p[1])h=viewChat(p[1]);
   else if(p[0]==='admin')h=viewAdmin();
   else h='<div class="wrap"><div class="empty">مش موجود</div></div>';
   $('#app').innerHTML=h; bar(); window.scrollTo(0,0);
@@ -581,6 +642,13 @@ document.addEventListener('click',function(e){
     if(!inp||!inp.value.trim()){alert('اكتب رقم مرجع التحويل');return;}
     var ref=inp.value.trim();
     Data.setBookingRef(id2,ref).then(function(){DB.bookings.forEach(function(b){if(b.id===id2){b.ref=ref;b.status='deposit_pending';}});route();}).catch(fail);return;}
+  if(a==='send'){
+    var bid=el.getAttribute('data-id'),inp=$('#msg-body'),body=(inp&&inp.value||'').trim();
+    if(!body){alert('اكتب رسالة الأول');return;}
+    Data.sendMessage(bid,body).then(function(m){
+      if(!DB.messages.some(function(x){return x.id===m.id;}))DB.messages.push(m);
+      route();var lg=$('#chat-log');if(lg)lg.scrollTop=lg.scrollHeight;
+    }).catch(fail);return;}
   if(a==='inspect'){
     var cid=$('#insp-c').value,dt=$('#insp-d').value,nt=$('#insp-n').value;
     if(!dt){alert('حدد تاريخ الزيارة');return;}
@@ -594,6 +662,11 @@ document.addEventListener('change',function(e){
   if(el.getAttribute&&el.getAttribute('data-act')==='from'){ST.from=el.value;route();}
   if(el.getAttribute&&el.getAttribute('data-act')==='to'){ST.to=el.value;route();}
   if(el.getAttribute&&el.getAttribute('data-act')==='ceil'){var cv=el.getAttribute('data-v'),camt=Number(el.value)||0;Data.setCeiling(cv,camt).then(function(){DB.ceilings[cv]=camt;route();}).catch(fail);}
+});
+document.addEventListener('keydown',function(e){
+  if(e.key==='Enter'&&e.target&&e.target.id==='msg-body'){
+    var btn=document.querySelector('[data-act=send]');if(btn){e.preventDefault();btn.click();}
+  }
 });
 window.addEventListener('hashchange',route);
 $('#app').innerHTML='<div class="wrap"><div class="empty" style="margin-top:40px">لحظة…</div></div>';
