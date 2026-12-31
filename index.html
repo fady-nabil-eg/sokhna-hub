@@ -261,7 +261,19 @@ function loadLocal(){
   try{var r=localStorage.getItem(KEY);if(!r)return seedCopy();var d=JSON.parse(r);if(!d||!d.chalets)return seedCopy();d.messages=d.messages||[];d.reviews=d.reviews||[];d.owners=d.owners||[];return d;}catch(e){return seedCopy();}
 }
 function saveLocal(){try{localStorage.setItem(KEY,JSON.stringify(DB));}catch(e){alert('مساحة المتجر امتلت');}}
-function fail(e){alert('مش قادر أحفظ التغيير: '+(e&&e.message?e.message:e));}
+function fail(e){
+  var m=String((e&&e.message)||e||'');
+  var msg;
+  if(/^401/.test(m))msg='الجلسة انتهت. اعمل دخول تاني وكمّل.';
+  else if(/^403|row-level security|policy/i.test(m))msg='مش مسموح تعمل الخطوة دي بالحساب الحالي.';
+  else if(/^429|rate|limit/i.test(m))msg='محاولات كتير في وقت قصير. استنى دقيقة وجرّب تاني.';
+  else if(/^409|duplicate|unique/i.test(m))msg='السجل موجود بالفعل.';
+  else if(/^400/.test(m))msg='البيانات مش مكتملة أو فيها حاجة مرفوضة. راجع الخانات وجرّب تاني.';
+  else if(/Failed to fetch|NetworkError|load failed/i.test(m))msg='مفيش اتصال بالإنترنت دلوقتي. جرّب تاني.';
+  else msg='مش قادر أحفظ التغيير دلوقتي. جرّب تاني.';
+  alert(msg);
+  if(window.console)console.error('[sokhna]',m);
+}
 /* نفس فلتر قاعدة البيانات، مطبّق هنا كمان عشان الجهاز يطابق السيرفر */
 function stripContacts(t){
   var before=t;
@@ -756,6 +768,15 @@ function analytics(){
   +'<div class="kv"><span>وحدات مستنية النشر</span><b>'+drafts+'</b></div>'
   +'<div class="kv"><span>متوسط التقييم</span><b>'+(revs.length?'<span dir="ltr">'+avgRev.toFixed(1)+'</span> من '+revs.length+' تقييم':'—')+'</b></div>'
   +'<div class="kv"><span>حجوزات حسب الحالة</span><b style="font-size:12px">'+Object.keys(byStatus).map(function(k){return STATUS[k]+' <span dir="ltr">'+byStatus[k]+'</span>';}).join(' · ')+'</b></div>'
+  +'<div style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px"><b style="font-size:13px">حسب القرية</b>'
+  +VILLAGES.map(function(v){
+      var cs=DB.chalets.filter(function(c){return c.village===v;});
+      if(!cs.length)return '';
+      var avg=Math.round(cs.reduce(function(a,c){return a+(c.price||0);},0)/cs.length);
+      var k=DB.ceilings[v];
+      return '<div class="kv"><span>'+esc(v)+'</span><b style="font-size:12px"><span dir="ltr">'+cs.length+'</span> وحدة · متوسط <span dir="ltr">'+money(avg)+'</span> · سقف <span dir="ltr">'+(k?money(k):'—')+'</span></b></div>';
+    }).join('')
+  +'</div>'
   +'<p class="note">العربون اللي بيتحصل هو 30% من قيمة الحجز. العمولة بتتحدد لكل حجز، والباقي بيروح للمالك بعد تأكيد الوصول. الأرقام دي من الحجوزات المسجلة على الجهاز، وبتتحول لنفس الحساب على قاعدة البيانات بعد التحويل.</p>'
   +'</div>';
   return h;
@@ -804,7 +825,7 @@ function viewAdmin(){
   return h+'</div>';
 }
 
-var ST={village:'',guests:'',maxPrice:'',from:null,to:null};
+var ST={village:'',guests:'',maxPrice:'',from:null,to:null,busy:false};
 function bar(){
   var u=me();
   var items=[['#/','الرئيسية'],['#/search','الشاليهات'],['#/my','حجوزاتي']];
@@ -839,13 +860,16 @@ document.addEventListener('click',function(e){
   if(a==='logout'){Data.signOut().then(function(){DB.user=null;location.hash='#/';route();}).catch(fail);return;}
   if(a==='switchRole'){var r=DB.user.role,nr=r==='guest'?'owner':(r==='owner'?'admin':'guest');Data.setRole(nr).then(function(){DB.user.role=nr;route();}).catch(fail);return;}
   if(a==='request'){
+    if(ST.busy)return;
     var c=chalet(el.getAttribute('data-id'));
     var f=ST.from,t=ST.to;
     if(!f||!t||nights(f,t)<c.minStay){alert('اختار تواريخ، والحد الأدنى '+c.minStay+' ليالي');return;}
     for(var d=f;d<t;d=addDays(d,1)){if(isBooked(c,d)){alert('في تواريخ محجوزة في المدى');return;}}
     var n=nights(f,t),total=n*c.price;
+    ST.busy=true;
     Data.createBooking({chalet:c.id,ownerId:c.ownerId||null,guest:me().phone,name:me().name,phone:me().phone,from:f,to:t,nights:n,guests:Number(ST.guests)||1,total:total,deposit:Math.round(total*0.3)})
-    .then(function(b){if(!DB.bookings.some(function(x){return x.id===b.id;}))DB.bookings.push(b);ST.from=null;ST.to=null;location.hash='#/my';route();}).catch(fail);return;}
+    .then(function(b){if(!DB.bookings.some(function(x){return x.id===b.id;}))DB.bookings.push(b);ST.from=null;ST.to=null;ST.busy=false;location.hash='#/my';route();})
+    .catch(function(e){ST.busy=false;fail(e);});return;}
   if(a==='approve'||a==='decline'||a==='adminSet'){
     var id=el.getAttribute('data-id'),s=el.getAttribute('data-s')||(a==='approve'?'approved':'declined');
     Data.setBookingStatus(id,s).then(function(){DB.bookings.forEach(function(b){if(b.id===id)b.status=s;});route();}).catch(fail);return;}
@@ -903,12 +927,14 @@ document.addEventListener('click',function(e){
     Data.addReview({booking:rb,chalet:rc,about:ra,rating:rating,body:rbod}).then(function(r){
       if(!DB.reviews.some(function(x){return x.id===r.id;}))DB.reviews.push(r);route();}).catch(fail);return;}
   if(a==='send'){
+    if(ST.busy)return;
     var bid=el.getAttribute('data-id'),inp=$('#msg-body'),body=(inp&&inp.value||'').trim();
     if(!body){alert('اكتب رسالة الأول');return;}
+    ST.busy=true;
     Data.sendMessage(bid,body).then(function(m){
       if(!DB.messages.some(function(x){return x.id===m.id;}))DB.messages.push(m);
-      route();var lg=$('#chat-log');if(lg)lg.scrollTop=lg.scrollHeight;
-    }).catch(fail);return;}
+      ST.busy=false;route();var lg=$('#chat-log');if(lg)lg.scrollTop=lg.scrollHeight;
+    }).catch(function(e){ST.busy=false;fail(e);});return;}
   if(a==='inspect'){
     var cid=$('#insp-c').value,dt=$('#insp-d').value,nt=$('#insp-n').value;
     if(!dt){alert('حدد تاريخ الزيارة');return;}
