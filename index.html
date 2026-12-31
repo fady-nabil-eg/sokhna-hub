@@ -365,7 +365,7 @@ var SupabaseProvider={
         var ceilings={};(cs||[]).forEach(function(c){ceilings[c.village]=c.max_price;});
         return sbFetch('rest/v1/inspections?select=chalet_id,visited_on&outcome=eq.passed&order=visited_on.asc').then(function(insp){
           var inspections=(insp||[]).map(function(i){return {chalet:i.chalet_id,date:i.visited_on};});
-          return sbFetch('rest/v1/bookings?select=*&order=created_at.desc').then(function(bs){
+          return sbFetch('rest/v1/bookings?select=id,chalet_id,guest_id,owner_id,check_in,check_out,nights,guests,total,deposit,status,guest_name,guest_phone,created_at&order=created_at.desc').then(function(bs){
             var bookings=(bs||[]).map(mapBooking);
             return sbFetch('rest/v1/payments?select=booking_id,reference').then(function(ps){
               (ps||[]).forEach(function(p){bookings.forEach(function(b){if(b.id===p.booking_id)b.ref=p.reference||'';});});
@@ -436,7 +436,7 @@ var SupabaseProvider={
       });
   },
   listMessages:function(bid){
-    return sbFetch('rest/v1/messages?booking_id=eq.'+bid+'&select=*&order=created_at.asc').then(function(rows){
+    return sbFetch('rest/v1/messages?booking_id=eq.'+bid+'&select=id,booking_id,sender_id,body,redacted,created_at&order=created_at.asc').then(function(rows){
       return (rows||[]).map(function(r){return {id:r.id,booking:r.booking_id,from:r.sender_id,body:r.body,redacted:r.redacted,created:r.created_at};});
     });
   },
@@ -446,7 +446,7 @@ var SupabaseProvider={
     });
   },
   listReviews:function(){
-    return sbFetch('rest/v1/reviews?select=*&order=created_at.desc').then(function(rows){
+    return sbFetch('rest/v1/reviews?select=id,booking_id,author_id,chalet_id,about,rating,body,created_at&order=created_at.desc').then(function(rows){
       return (rows||[]).map(function(r){return {id:r.id,booking:r.booking_id,chalet:r.chalet_id,about:r.about,author:r.author_id,name:'',rating:r.rating,body:r.body||'',created:r.created_at};});
     });
   },
