@@ -118,6 +118,11 @@ section.blk{margin:34px 0}
 .fact{background:#FBF9F4;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
 .fact b{display:block;font-size:14px;color:var(--navy)}
 .fact span{font-size:11px;color:var(--muted)}
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:6px 0 4px}
+@media(min-width:560px){.kpis{grid-template-columns:repeat(4,1fr)}}
+.kpi{background:#FBF9F4;border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-height:78px;display:flex;flex-direction:column;justify-content:center}
+.kpi b{display:block;font-size:clamp(24px,7vw,32px);line-height:1;font-weight:800;color:var(--navy);letter-spacing:-.5px;font-variant-numeric:tabular-nums}
+.kpi span{display:block;margin-top:7px;font-size:12px;color:var(--muted);line-height:1.3}
 .amen{display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px;color:#33475a}
 .amen div{display:flex;align-items:center;gap:7px}
 .amen i{width:6px;height:6px;border-radius:50%;background:var(--turq);flex:0 0 auto}
@@ -216,8 +221,12 @@ function scene(v){var P=[{a:'#0A2342',b:'#2C6E8F',c:'#F6C88B',sea:'#0E5A6E',pool
 var s='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="g'+v+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+P.a+'"/><stop offset=".55" stop-color="'+P.b+'"/><stop offset="1" stop-color="'+P.c+'"/></linearGradient><linearGradient id="w'+v+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+P.pool+'"/><stop offset="1" stop-color="'+P.sea+'"/></linearGradient></defs><rect width="800" height="600" fill="url(#g'+v+')"/><circle cx="'+(v%2?640:150)+'" cy="150" r="52" fill="'+P.sun+'" opacity=".95"/><rect y="300" width="800" height="180" fill="url(#w'+v+')" opacity=".95"/><g stroke="#ffffff" stroke-opacity=".18" stroke-width="2"><path d="M0 326h800"/><path d="M0 352h800"/><path d="M0 380h800"/></g><rect y="462" width="800" height="138" fill="'+P.sand+'"/><g><rect x="70" y="352" width="250" height="112" fill="'+P.wall+'"/><path d="M50 352l145-74 145 74z" fill="'+P.roof+'"/><rect x="112" y="392" width="52" height="42" fill="#8FBECB" opacity=".9"/><rect x="228" y="392" width="52" height="42" fill="#8FBECB" opacity=".9"/><rect x="182" y="420" width="42" height="44" fill="'+P.roof+'" opacity=".85"/></g><rect x="392" y="500" width="330" height="62" rx="10" fill="'+P.pool+'" opacity=".95"/><g fill="#0E4B3A" opacity=".85"><path d="M712 600c0-58 9-102 9-102s9 44 9 102z"/><path d="M697 528c-28-9-41-33-41-33s35 2 41 33z"/><path d="M736 522c26-11 37-35 37-35s-33 6-37 35z"/></g></svg>';
 return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s);}
 
-/* ---------- store (mirrors the Postgres tables) ---------- */
-var KEY='sokhnaHub.v4';
+/* ---------- data layer: one interface, two providers ----------
+   كل قراءة وكتابة في التطبيق بتمر من Data.* هنا.
+   التحويل على Postgres = املأ CFG.supabase وحوّل CFG.provider لـ 'supabase'.
+   مفيش حاجة تانية في الملف بتتغير. */
+var CFG={provider:'local',supabase:{url:'',anonKey:''}};
+
 var SEED={
   chalets:[
    {id:'sh-01',code:'SH-001',name:'شاليه بورتو السخنة — فيو بحر',village:'بورتو السخنة',area:'المرحلة الأولى',bedrooms:2,baths:2,capacity:5,view:'بحر',price:1800,weekly:11000,minStay:2,owner:'01000000001',status:'published',sample:true,photos:1},
@@ -231,14 +240,153 @@ var SEED={
   ceilings:{'بورتو السخنة':2200,'مارينا وادي دجلة':2800,'ستيلا دي ماري':1700,'ليلاند':2000,'بلو باي':2400,'بيت الوطن':1900},
   inspections:[], bookings:[], user:null, seq:1
 };
-function load(){try{var r=localStorage.getItem(KEY);if(!r)return JSON.parse(JSON.stringify(SEED));var d=JSON.parse(r);return d&&d.chalets?d:JSON.parse(JSON.stringify(SEED));}catch(e){return JSON.parse(JSON.stringify(SEED));}}
-var DB=load();
-function save(){try{localStorage.setItem(KEY,JSON.stringify(DB));}catch(e){alert('مساحة المتجر امتلت');}}
-function chalet(id){for(var i=0;i<DB.chalets.length;i++)if(DB.chalets[i].id===id)return DB.chalets[i];return null;}
+
+var KEY='sokhnaHub.v4';
+function seedCopy(){return JSON.parse(JSON.stringify(SEED));}
+function loadLocal(){
+  try{var r=localStorage.getItem(KEY);if(!r)return seedCopy();var d=JSON.parse(r);return d&&d.chalets?d:seedCopy();}catch(e){return seedCopy();}
+}
+function saveLocal(){try{localStorage.setItem(KEY,JSON.stringify(DB));}catch(e){alert('مساحة المتجر امتلت');}}
+function fail(e){alert('مش قادر أحفظ التغيير: '+(e&&e.message?e.message:e));}
+
+/* --- provider A: the device store (default, works offline) --- */
+var LocalProvider={
+  name:'local',
+  source:'نسخة تطوير · محلي',
+  load:function(){return Promise.resolve(loadLocal());},
+  signIn:function(u){DB.user={name:u.name,phone:u.phone,role:u.role||'guest'};saveLocal();return Promise.resolve(DB.user);},
+  signOut:function(){DB.user=null;saveLocal();return Promise.resolve();},
+  setRole:function(role){DB.user.role=role;saveLocal();return Promise.resolve(DB.user);},
+  createBooking:function(p){
+    var b={id:'b'+(DB.seq++),chalet:p.chalet,guest:p.guest,name:p.name,phone:p.phone,from:p.from,to:p.to,nights:p.nights,guests:p.guests||1,total:p.total,deposit:p.deposit,status:'request',created:new Date().toISOString(),ref:''};
+    DB.bookings.push(b);saveLocal();return Promise.resolve(b);},
+  setBookingStatus:function(id,s){DB.bookings.forEach(function(b){if(b.id===id)b.status=s;});saveLocal();return Promise.resolve(s);},
+  setBookingRef:function(id,ref){DB.bookings.forEach(function(b){if(b.id===id){b.ref=ref;b.status='deposit_pending';}});saveLocal();return Promise.resolve(ref);},
+  addInspection:function(p){var i={id:'i'+(DB.seq++),chalet:p.chalet,date:p.date,notes:p.notes||'',by:p.by||''};DB.inspections.push(i);saveLocal();return Promise.resolve(i);},
+  setCeiling:function(v,amt){DB.ceilings[v]=amt;saveLocal();return Promise.resolve(amt);}
+};
+
+/* --- provider B: Postgres through Supabase REST (same tables as the schema) --- */
+var SB={token:null,uid:null};
+function sbUrl(p){return CFG.supabase.url.replace(/\/+$/,'')+'/'+p;}
+function sbFetch(p,opt){
+  opt=opt||{};
+  var h={'apikey':CFG.supabase.anonKey,'Content-Type':'application/json','Authorization':'Bearer '+(SB.token||CFG.supabase.anonKey)};
+  if(opt.prefer)h['Prefer']=opt.prefer;
+  return fetch(sbUrl(p),{method:opt.method||'GET',headers:h,body:opt.body===undefined?undefined:JSON.stringify(opt.body)})
+    .then(function(r){return r.text().then(function(t){
+      if(!r.ok)throw new Error(r.status+' '+(t||'').slice(0,200));
+      return t?JSON.parse(t):null;});});
+}
+function mapChalet(r){
+  return {id:r.id,code:r.code||'',name:r.name,village:r.village,area:r.area||'',bedrooms:r.bedrooms||0,baths:r.baths||0,
+    capacity:r.capacity,view:r.view||'',price:r.price,weekly:r.weekly||0,minStay:r.min_stay||1,
+    owner:r.owner_name||'',ownerId:r.owner_id||null,status:r.status,sample:!!r.sample,
+    photos:(r.photos||[]).length,verified:!!r.verified,verifiedAt:r.verified_at||null};
+}
+function mapBooking(r){
+  return {id:r.id,chalet:r.chalet_id,guest:r.guest_phone,name:r.guest_name,phone:r.guest_phone,from:r.check_in,
+    to:r.check_out,nights:r.nights,total:r.total,deposit:r.deposit,status:r.status,created:r.created_at,ref:'',ownerId:r.owner_id||null};
+}
+var SupabaseProvider={
+  name:'supabase',
+  source:'نسخة مباشرة · Postgres',
+  load:function(){
+    return sbFetch('rest/v1/chalets?select=*&order=price.asc').then(function(rows){
+      var chalets=(rows||[]).map(mapChalet);
+      return sbFetch('rest/v1/price_ceilings?select=village,max_price&season=eq.default').then(function(cs){
+        var ceilings={};(cs||[]).forEach(function(c){ceilings[c.village]=c.max_price;});
+        return sbFetch('rest/v1/inspections?select=chalet_id,visited_on&outcome=eq.passed&order=visited_on.asc').then(function(insp){
+          var inspections=(insp||[]).map(function(i){return {chalet:i.chalet_id,date:i.visited_on};});
+          return sbFetch('rest/v1/bookings?select=*&order=created_at.desc').then(function(bs){
+            var bookings=(bs||[]).map(mapBooking);
+            return sbFetch('rest/v1/payments?select=booking_id,reference').then(function(ps){
+              (ps||[]).forEach(function(p){bookings.forEach(function(b){if(b.id===p.booking_id)b.ref=p.reference||'';});});
+              return {chalets:chalets,ceilings:ceilings,inspections:inspections,bookings:bookings,user:SB.user||null,seq:1};
+            });
+          });
+        });
+      });
+    });
+  },
+  signIn:function(u){
+    var p;
+    if(SB.token){p=Promise.resolve();}
+    else{
+      p=sbFetch('auth/v1/signup',{method:'POST',body:{}}).then(function(s){
+        if(!s||!s.access_token)throw new Error('الدخول التلقائي مقفول في المشروع (Anonymous sign-ins)');
+        SB.token=s.access_token;SB.uid=s.user&&s.user.id;
+      });
+    }
+    return p.then(function(){
+      return sbFetch('rest/v1/profiles?on_conflict=id',{method:'POST',prefer:'resolution=merge-duplicates,return=representation',
+        body:{id:SB.uid,name:u.name,phone:u.phone}});
+    }).then(function(){
+      return sbFetch('rest/v1/rpc/is_admin',{method:'POST',body:{}});
+    }).then(function(adm){
+      return sbFetch('rest/v1/owners?select=status&user_id=eq.'+SB.uid).then(function(ow){
+        var role=adm===true?'admin':((ow&&ow.length)?'owner':'guest');
+        SB.user={name:u.name,phone:u.phone,role:role};
+        return SB.user;
+      });
+    });
+  },
+  signOut:function(){SB.token=null;SB.uid=null;SB.user=null;return Promise.resolve();},
+  setRole:function(){
+    /* الأدوار بتيجي من الحساب نفسه في قاعدة البيانات، مفيش تبديل يدوي */
+    return Promise.resolve(SB.user);
+  },
+  createBooking:function(p){
+    return sbFetch('rest/v1/bookings',{method:'POST',body:{chalet_id:p.chalet,guest_id:SB.uid,owner_id:p.ownerId||null,
+      check_in:p.from,check_out:p.to,nights:p.nights,guests:p.guests||1,total:p.total,deposit:p.deposit,
+      status:'request',guest_name:p.name,guest_phone:p.phone}}).then(function(rows){
+      return mapBooking(rows[0]);});
+  },
+  setBookingStatus:function(id,s){
+    return sbFetch('rest/v1/bookings?id=eq.'+id,{method:'PATCH',body:{status:s}}).then(function(){return s;});
+  },
+  setBookingRef:function(id,ref){
+    return sbFetch('rest/v1/bookings?id=eq.'+id+'&select=deposit').then(function(rows){
+      var amt=(rows&&rows[0]&&rows[0].deposit)||0;
+      return sbFetch('rest/v1/payments',{method:'POST',body:{booking_id:id,kind:'deposit',amount:amt,method:'instapay',reference:ref,status:'pending'}});
+    }).then(function(){
+      return sbFetch('rest/v1/bookings?id=eq.'+id,{method:'PATCH',body:{status:'deposit_pending'}});
+    }).then(function(){return ref;});
+  },
+  addInspection:function(p){
+    return sbFetch('rest/v1/inspections',{method:'POST',body:{chalet_id:p.chalet,inspector_id:SB.uid,visited_on:p.date,notes:p.notes||'',outcome:'passed'}})
+      .then(function(rows){return {id:(rows&&rows[0]&&rows[0].id)||('i'+Date.now()),chalet:p.chalet,date:p.date,notes:p.notes||'',by:p.by||''};});
+  },
+  setCeiling:function(v,amt){
+    return sbFetch('rest/v1/price_ceilings?village=eq.'+encodeURIComponent(v)+'&season=eq.default',{method:'PATCH',body:{max_price:amt}})
+      .then(function(rows){
+        if(rows&&rows.length)return amt;
+        return sbFetch('rest/v1/price_ceilings',{method:'POST',body:{village:v,season:'default',max_price:amt}}).then(function(){return amt;});
+      });
+  }
+};
+
+var Data={
+  provider:function(){return (CFG.provider==='supabase'&&CFG.supabase.url&&CFG.supabase.anonKey)?'supabase':'local';},
+  _p:function(){return this.provider()==='supabase'?SupabaseProvider:LocalProvider;},
+  source:function(){return this._p().source;},
+  load:function(){return this._p().load();},
+  signIn:function(u){return this._p().signIn(u);},
+  signOut:function(){return this._p().signOut();},
+  setRole:function(r){return this._p().setRole(r);},
+  createBooking:function(p){return this._p().createBooking(p);},
+  setBookingStatus:function(i,s){return this._p().setBookingStatus(i,s);},
+  setBookingRef:function(i,r){return this._p().setBookingRef(i,r);},
+  addInspection:function(p){return this._p().addInspection(p);},
+  setCeiling:function(v,a){return this._p().setCeiling(v,a);}
+};
+
+var DB=null;
+function chalet(id){if(!DB)return null;for(var i=0;i<DB.chalets.length;i++)if(DB.chalets[i].id===id)return DB.chalets[i];return null;}
 function ceiling(c){return DB.ceilings[c.village]||null;}
 function over(c){var k=ceiling(c);return k!=null&&c.price>k;}
-function verified(c){return DB.inspections.some(function(i){return i.chalet===c.id;});}
-function lastVisit(c){var d=DB.inspections.filter(function(i){return i.chalet===c.id;}).map(function(i){return i.date;}).sort();return d.length?d[d.length-1]:null;}
+function verified(c){return !!(c&&c.verified)||DB.inspections.some(function(i){return i.chalet===c.id;});}
+function lastVisit(c){var d=DB.inspections.filter(function(i){return i.chalet===c.id;}).map(function(i){return i.date;}).sort();return d.length?d[d.length-1]:((c&&c.verifiedAt)||null);}
 function isBooked(c,d){return DB.bookings.some(function(b){return b.chalet===c.id&&['approved','deposit_pending','confirmed','checked_in','completed'].indexOf(b.status)>=0&&d>=b.from&&d<b.to;});}
 function published(){return DB.chalets.filter(function(c){return c.status==='published'&&!over(c);});}
 function me(){return DB.user;}
@@ -251,7 +399,7 @@ function chip(st){return '<span style="display:inline-block;font-size:11px;font-
 function card(c){
   var v=verified(c);
   return '<a class="card" href="#/c/'+c.id+'"><div class="ph"><img src="'+scene(c.photos)+'" alt="'+esc(c.name)+'" loading="lazy">'
-  +'<span class="tag sample">بيانات عيّنة</span>'
+  +(c.sample!==false?'<span class="tag sample">بيانات عيّنة</span>':'')
   +(v?'<span class="tag" style="top:10px;inset-inline-start:auto;inset-inline-end:10px;background:rgba(29,122,76,.95);color:#fff">اتزارت '+lastVisit(c)+'</span>':'')
   +'</div><div class="body"><h3>'+esc(c.name)+'</h3>'
   +'<div class="meta"><span>'+esc(c.village)+'</span><span>'+c.bedrooms+' غرف</span><span>لحد '+c.capacity+' ضيوف</span></div>'
@@ -319,7 +467,7 @@ function viewAccount(){
   var u=me();
   if(u) return '<div class="wrap"><div class="crumbs"><a href="#/">الرئيسية</a> / حسابي</div><div class="sec-head"><h2>حسابي</h2></div>'
   +'<div class="panel"><div class="kv"><span>الاسم</span><b>'+esc(u.name)+'</b></div><div class="kv"><span>الموبايل</span><b dir="ltr">'+esc(u.phone)+'</b></div><div class="kv"><span>الدور</span><b>'+({guest:'ضيف',owner:'صاحب شالية',admin:'إدارة'})[u.role]+'</b></div>'
-  +'<button class="btn ghost block" style="margin-top:12px" data-act="switchRole">تبديل الدور (نسخة تجريبية)</button>'
+  +(Data.provider()==='local'?'<button class="btn ghost block" style="margin-top:12px" data-act="switchRole">تبديل الدور (نسخة تجريبية)</button>':'')
   +'<button class="btn danger block" style="margin-top:8px;border:1.5px solid #E8CFC7;color:#A8452C;background:#fff" data-act="logout">خروج</button></div>'
   +'<p class="note">الدخول الحالي محفوظ على الجهاز ده. النسخة النهائية هتستخدم تسجيل خفيف مرتبط بقاعدة البيانات.</p></div>';
   return '<div class="wrap"><div class="crumbs"><a href="#/">الرئيسية</a> / دخول</div><div class="sec-head"><h2>دخول سريع</h2><span>اسم وموبايل، بدون كلمة سر</span></div>'
@@ -360,8 +508,8 @@ function viewOwner(){
 function viewAdmin(){
   if(!isAdmin()) return '<div class="wrap"><div class="empty" style="margin-top:24px">اللوحة دي للإدارة. <a href="#/account">بدّل الدور</a> للتجربة.</div></div>';
   var all=DB.chalets,pub=published(),draft=all.filter(over),pend=DB.bookings.filter(function(b){return b.status==='request';}).length;
-  var h='<div class="wrap"><div class="crumbs"><a href="#/">الرئيسية</a> / الإدارة</div><div class="sec-head"><h2>لوحة الإدارة</h2><span>نسخة تطوير</span></div>'
-  +'<div class="facts" style="grid-template-columns:repeat(2,1fr)"><div class="fact"><b>'+all.length+'</b><span>وحدات</span></div><div class="fact"><b>'+all.filter(verified).length+'</b><span>متحقق منها</span></div><div class="fact"><b>'+draft.length+'</b><span>مرفوضة بالسقف</span></div><div class="fact"><b>'+pend+'</b><span>طلبات جديدة</span></div></div>';
+  var h='<div class="wrap"><div class="crumbs"><a href="#/">الرئيسية</a> / الإدارة</div><div class="sec-head"><h2>لوحة الإدارة</h2><span>'+Data.source()+'</span></div>'
+  +'<div class="kpis"><div class="kpi"><b>'+all.length+'</b><span>وحدات</span></div><div class="kpi"><b>'+all.filter(verified).length+'</b><span>متحقق منها</span></div><div class="kpi"><b>'+draft.length+'</b><span>مرفوضة بالسقف</span></div><div class="kpi"><b>'+pend+'</b><span>طلبات جديدة</span></div></div>';
   h+='<div class="panel" style="margin-top:16px"><h2>طلبات الحجز</h2>';
   if(!DB.bookings.length)h+='<p class="note">مفيش طلبات.</p>';
   DB.bookings.forEach(function(x){var c=chalet(x.chalet);
@@ -395,6 +543,7 @@ function bar(){
   $('#bar').innerHTML=items.map(function(i){return '<a href="'+i[0]+'" style="color:#33475a;text-align:center;flex:1">'+i[1]+'</a>';}).join('');
 }
 function route(){
+  if(!DB)return;
   var p=(location.hash.replace(/^#/,'')||'/').split('/').filter(Boolean),h;
   if(!p.length)h=viewHome();
   else if(p[0]==='search')h=viewSearch();
@@ -413,37 +562,45 @@ document.addEventListener('click',function(e){
   if(a==='login'){
     var n=($('#u-name')||{}).value||'',ph=(($('#u-phone')||{}).value||'').replace(/\D/g,'');
     if(n.trim().length<2||!/^01\d{9}$/.test(ph)){alert('اكتب اسم ورقم موبايل مصري صحيح');return;}
-    DB.user={name:n.trim(),phone:ph,role:DB.user?DB.user.role:'guest'};save();route();return;}
-  if(a==='logout'){DB.user=null;save();location.hash='#/';route();return;}
-  if(a==='switchRole'){var r=DB.user.role;DB.user.role=r==='guest'?'owner':(r==='owner'?'admin':'guest');save();route();return;}
+    Data.signIn({name:n.trim(),phone:ph,role:DB.user?DB.user.role:'guest'}).then(function(u){DB.user=u;route();}).catch(fail);return;}
+  if(a==='logout'){Data.signOut().then(function(){DB.user=null;location.hash='#/';route();}).catch(fail);return;}
+  if(a==='switchRole'){var r=DB.user.role,nr=r==='guest'?'owner':(r==='owner'?'admin':'guest');Data.setRole(nr).then(function(){DB.user.role=nr;route();}).catch(fail);return;}
   if(a==='request'){
     var c=chalet(el.getAttribute('data-id'));
     var f=ST.from,t=ST.to;
     if(!f||!t||nights(f,t)<c.minStay){alert('اختار تواريخ، والحد الأدنى '+c.minStay+' ليالي');return;}
     for(var d=f;d<t;d=addDays(d,1)){if(isBooked(c,d)){alert('في تواريخ محجوزة في المدى');return;}}
     var n=nights(f,t),total=n*c.price;
-    DB.bookings.push({id:'b'+(DB.seq++),chalet:c.id,guest:me().phone,name:me().name,phone:me().phone,from:f,to:t,nights:n,total:total,deposit:Math.round(total*0.3),status:'request',created:new Date().toISOString(),ref:''});
-    save();ST.from=null;ST.to=null;location.hash='#/my';route();return;}
+    Data.createBooking({chalet:c.id,ownerId:c.ownerId||null,guest:me().phone,name:me().name,phone:me().phone,from:f,to:t,nights:n,guests:Number(ST.guests)||1,total:total,deposit:Math.round(total*0.3)})
+    .then(function(b){if(!DB.bookings.some(function(x){return x.id===b.id;}))DB.bookings.push(b);ST.from=null;ST.to=null;location.hash='#/my';route();}).catch(fail);return;}
   if(a==='approve'||a==='decline'||a==='adminSet'){
     var id=el.getAttribute('data-id'),s=el.getAttribute('data-s')||(a==='approve'?'approved':'declined');
-    DB.bookings.forEach(function(b){if(b.id===id)b.status=s;});save();route();return;}
+    Data.setBookingStatus(id,s).then(function(){DB.bookings.forEach(function(b){if(b.id===id)b.status=s;});route();}).catch(fail);return;}
   if(a==='sendref'){
     var id2=el.getAttribute('data-id'),inp=document.querySelector('[data-act=ref][data-id="'+id2+'"]');
     if(!inp||!inp.value.trim()){alert('اكتب رقم مرجع التحويل');return;}
-    DB.bookings.forEach(function(b){if(b.id===id2){b.ref=inp.value.trim();b.status='deposit_pending';}});save();route();return;}
+    var ref=inp.value.trim();
+    Data.setBookingRef(id2,ref).then(function(){DB.bookings.forEach(function(b){if(b.id===id2){b.ref=ref;b.status='deposit_pending';}});route();}).catch(fail);return;}
   if(a==='inspect'){
     var cid=$('#insp-c').value,dt=$('#insp-d').value,nt=$('#insp-n').value;
     if(!dt){alert('حدد تاريخ الزيارة');return;}
-    DB.inspections.push({id:'i'+(DB.seq++),chalet:cid,date:dt,notes:nt,by:me().phone});save();alert('الزيارة اتسجلت والشارة اتفعلت');route();return;}
+    Data.addInspection({chalet:cid,date:dt,notes:nt,by:me().phone}).then(function(i){
+      if(!DB.inspections.some(function(x){return x.id===i.id;}))DB.inspections.push(i);
+      var ch=chalet(cid);if(ch){ch.verified=true;ch.verifiedAt=dt;}
+      alert('الزيارة اتسجلت والشارة اتفعلت');route();}).catch(fail);return;}
 });
 document.addEventListener('change',function(e){
   var el=e.target;
   if(el.getAttribute&&el.getAttribute('data-act')==='from'){ST.from=el.value;route();}
   if(el.getAttribute&&el.getAttribute('data-act')==='to'){ST.to=el.value;route();}
-  if(el.getAttribute&&el.getAttribute('data-act')==='ceil'){DB.ceilings[el.getAttribute('data-v')]=Number(el.value)||0;save();route();}
+  if(el.getAttribute&&el.getAttribute('data-act')==='ceil'){var cv=el.getAttribute('data-v'),camt=Number(el.value)||0;Data.setCeiling(cv,camt).then(function(){DB.ceilings[cv]=camt;route();}).catch(fail);}
 });
 window.addEventListener('hashchange',route);
-route();
+$('#app').innerHTML='<div class="wrap"><div class="empty" style="margin-top:40px">لحظة…</div></div>';
+Data.load().then(function(db){DB=db;route();}).catch(function(e){
+  console.error(e);
+  $('#app').innerHTML='<div class="wrap"><div class="empty" style="margin-top:24px">تعذّر تحميل البيانات.<br><a href="" onclick="location.reload();return false">إعادة المحاولة</a></div></div>';
+});
 })();
 </script>
 </body>
