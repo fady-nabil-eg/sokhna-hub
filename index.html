@@ -239,7 +239,7 @@ return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s);}
    كل قراءة وكتابة في التطبيق بتمر من Data.* هنا.
    التحويل على Postgres = املأ CFG.supabase وحوّل CFG.provider لـ 'supabase'.
    مفيش حاجة تانية في الملف بتتغير. */
-var CFG={provider:'supabase',supabase:{url:'https://blyaglhdijiqbjrnvrro.supabase.co',anonKey:'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJseWFnbGhkaWppcWJqcm52cnJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg3MTQyODEsImV4cCI6MjExNDI5MDI4MX0.ZLaq2hOFIn8kDjvG0dwt4T9ZRC0NBRgwXKJP9D6FcUA'}};
+var CFG={provider:'local',supabase:{url:'https://blyaglhdijiqbjrnvrro.supabase.co',anonKey:'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJseWFnbGhkaWppcWJqcm52cnJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg3MTQyODEsImV4cCI6MjExNDI5MDI4MX0.ZLaq2hOFIn8kDjvG0dwt4T9ZRC0NBRgwXKJP9D6FcUA'}};
 
 var SEED={
   chalets:[
@@ -313,7 +313,7 @@ function sbUrl(p){return CFG.supabase.url.replace(/\/+$/,'')+'/'+p;}
 function sbFetch(p,opt){
   opt=opt||{};
   var h={'apikey':CFG.supabase.anonKey,'Content-Type':'application/json','Authorization':'Bearer '+(SB.token||CFG.supabase.anonKey)};
-  if(opt.prefer)h['Prefer']=opt.prefer;
+  if(opt.prefer)h['Prefer']=opt.prefer;else if((opt.method||'GET').toUpperCase()==='POST')h['Prefer']='return=representation';
   return fetch(sbUrl(p),{method:opt.method||'GET',headers:h,body:opt.body===undefined?undefined:JSON.stringify(opt.body)})
     .then(function(r){return r.text().then(function(t){
       if(!r.ok)throw new Error(r.status+' '+(t||'').slice(0,200));
